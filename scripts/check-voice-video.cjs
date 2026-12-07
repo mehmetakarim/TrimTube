@@ -80,8 +80,8 @@ check('Prompt carries provider vocabulary, format rules, director brief, theme a
   assert.ok(e.includes(`"${theme.name}"`) && e.includes('rakamları vurgula'));
 });
 check('Themes: built-ins are distinct; custom themes are clamped, readable and offline-safe', () => {
-  assert.deepEqual(T.BUILT_IN.map(t => t.id), ['neon', 'editorial', 'tech', 'warm']);
-  assert.equal(new Set(T.BUILT_IN.map(t => t.colors.bg + t.fonts.display + t.background)).size, 4);
+  assert.deepEqual(T.BUILT_IN.map(t => t.id), ['neon', 'editorial', 'tech', 'warm', 'stepperskip']);
+  assert.equal(new Set(T.BUILT_IN.map(t => t.colors.bg + t.fonts.display + t.background)).size, T.BUILT_IN.length);
   for (const t of T.BUILT_IN) assert.deepEqual(T.normalizeTheme(t), { ...t, builtIn: false, label: t.label || '' }, t.id + ' is already normalized');
   const bad = T.normalizeTheme({ id: '../x', name: 'Y'.repeat(80), colors: { bg: '#ffffff', ink: '#fefefe', muted: '#fafafa', accents: ['#F9B233', 'red', 'url(x)'] }, fonts: { display: 'Comic Sans; @import', body: 'Inter' }, motifs: ['tape', 'tape', 'evil', 'arrows'], logo: { file: '../../secret.png' }, radius: 999 });
   assert.ok(/^custom-[a-z0-9]+$/.test(bad.id) && bad.name.length === 40);
@@ -119,6 +119,32 @@ check('Director and theme drive the composition: variants, emphasis, hero placem
     const html = C.buildSceneHtml({ scene: { visual: V.normalizeVisual({ type, heading: 'Başlık', value: '%45', label: 'L', quote: 'Q', items: [{ value: '1', text: 't' }, { value: '2', text: 'u' }], left: { title: 'A', items: ['a'] }, right: { title: 'B', items: ['b'] } }), direction: { variant } }, duration: 2, format: 'reels', theme });
     assert.ok(html.includes('data-width="1080"') && html.includes('window.__timelines["root"]'), `${theme.id}/${type}/${variant}`);
   }
+});
+check('StepperSkip uses bundled brand assets in landscape and portrait', () => {
+  const theme = T.byId([], 'stepperskip');
+  for (const [format, width, height] of [['podcast', 1920, 1080], ['reels', 1080, 1920]]) {
+    const html = C.buildSceneHtml({
+      scene: { visual: { type: 'cta', heading: 'Çözümünü paylaş', button: 'Topluluğa sor' } },
+      theme, logo: 'media/' + theme.logo.file, duration: 3, format
+    });
+    assert.ok(html.includes(`data-width="${width}" data-height="${height}"`));
+    for (const branding of ['stepperskip-fonts.css', 'stepperskip-logo.png', 'Barlow Condensed', 'paper-tex', 'ss-banner', 'ss-brush', '#f9b233']) {
+      assert.ok(html.includes(branding), format + ': ' + branding);
+    }
+  }
+  const cover = C.buildSceneHtml({
+    scene: { visual: { type: 'title', heading: 'FCC’de iki yeni yazıcı' } },
+    opening: [{ title: 'P2SE', items: ['Wi-Fi'] }, { title: 'U1A', items: ['NFC'] }],
+    theme, duration: 3
+  });
+  assert.ok(cover.includes('ss-cover-cards') && cover.includes('Kablosuz bağlantı şeması') && cover.includes('NFC şeması'));
+  const technical = C.buildSceneHtml({
+    scene: { visual: { type: 'specs', heading: 'P2SE', items: [{ text: 'Kablosuz bağlantı', value: 'Wi-Fi' }] } },
+    hero: { kind: 'image', file: 'media/p2se.png' }, theme, duration: 4,
+    words: [{ text: 'Wi-Fi', start: 1.8, end: 2.1 }]
+  });
+  assert.ok(technical.includes('<img src="media/p2se.png"') && !technical.includes('Kablosuz bağlantı şeması'));
+  assert.match(technical, /ss-row:nth-child\(1\).*duration:\.17\},1\.8/);
 });
 check('Caption cues stay inside their scene and in order', () => {
   const cues = V.estimateCues([{ narration: '[excited] Birinci cümle burada. İkinci cümle biraz daha uzun olabilir mi acaba?', start: 0, duration: 5, speech: 4.6 }, { narration: 'Son.', start: 5, duration: 2, speech: 1 }]);
@@ -291,7 +317,8 @@ async function renderPipeline() {
   const saved = await handlers['vv-theme-save']({}, { id: 'tech', name: 'Benim temam', colors: { bg: '#111111', accents: ['#F9B233'] }, logo: { file: 'yok.png' } });
   assert.ok(saved.ok && saved.theme.id !== 'tech' && saved.theme.logo === null, 'built-in ids are never overwritten; missing logos dropped');
   const listed = await handlers['vv-themes']({});
-  assert.equal(listed.builtIn.length, 4); assert.deepEqual(listed.custom.map(t => t.name), ['Benim temam']);
+  assert.ok(listed.builtIn.some(t => t.id === 'stepperskip' && t.logo.file === 'stepperskip-logo.png'));
+  assert.deepEqual(listed.custom.map(t => t.name), ['Benim temam']);
   assert.ok((await handlers['vv-theme-delete']({}, saved.theme.id)).ok && !(await handlers['vv-themes']({})).custom.length);
   // Dışa/içe aktarma: logolu tema dosyaya, oradan "yeniden kurulmuş" uygulamaya
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -315,10 +342,13 @@ async function renderPipeline() {
     { id: 'b2', narration: '[whispering] İkinci sahne fısıltıyla.', visual: { type: 'stat', value: '%45', label: 'oran' } },
     { id: 'c3', narration: 'Üçüncü ve son sahne.', visual: { type: 'cta', heading: 'Son', button: 'Yaz' } }
   ];
-  const job = { projectId: 'vv-test-001', title: 'Test videosu', format: 'reels', provider: 'gemini', voice: 'Kore', themeId: 'tech', waveMode: 'none', mediaMode: 'off', scenes, outDir: root };
+  const job = { projectId: 'vv-test-001', title: 'Test videosu', format: 'reels', provider: 'gemini', voice: 'Kore', themeId: 'stepperskip', waveMode: 'none', mediaMode: 'off', scenes, outDir: root };
   const first = await handlers['vv-produce']({}, job);
   assert.ok(first.ok, first.error);
   assert.equal(first.rendered, 3);
+  const renderedAssets = path.join(root, 'voice-video', job.projectId, 'render');
+  assert.ok(fs.existsSync(path.join(renderedAssets, 'media', 'stepperskip-logo.png')));
+  assert.ok(fs.existsSync(path.join(renderedAssets, 'voice-theme-assets', 'barlow-latin-ext.woff2')));
   assert.ok(bodies[0].contents[0].parts[0].speech_metadata.style.includes('excited') && bodies[0].contents[0].parts[0].text.includes('<laugh>'));
   const lastScene = first.scenes.at(-1);
   assert.ok(Math.floor(first.duration) >= lastScene.start + lastScene.speech, 'whole-second desk duration never cuts speech');

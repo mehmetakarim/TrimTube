@@ -12,6 +12,7 @@
 // uyarlanmıştır: tüm değişimler zaman çizelgesine yazılır (ileri/geri sarılabilir).
 // Saf modül: dosya yazmaz, süreç başlatmaz (scripts/check-voice-video.cjs).
 const Themes = require('./renderer/voice-themes');
+const { editorialScene, editorialCss } = require('./voice-stepperskip');
 
 const FPS = 30;
 const ACCENTS = Themes.BUILT_IN[0].colors.accents;
@@ -500,6 +501,7 @@ function buildScene(o) {
   const D = duration, exitAt = Math.max(.3, D - .26);
   const W = format === 'podcast' ? 1920 : 1080, H = format === 'podcast' ? 1080 : 1920, land = W > H;
   const audiogram = waveMode === 'audiogram';
+  const editorial = theme.id === 'stepperskip' && !audiogram;
   const safe = !land && o.safeArea !== false ? SAFE_AREA : null;
   const heroPos = ['top', 'side', 'background', 'inset', 'none'].includes(direction.hero) ? direction.hero : 'auto';
   const hero = o.hero && o.hero.file && !audiogram && heroPos !== 'none' ? o.hero : null;
@@ -516,7 +518,7 @@ function buildScene(o) {
   const surfaces = [c.bg, c.card, ...(tornFill ? [mixHex(c.bg, tornFill, lightBg ? .85 : .35)] : [])];
   const readable = a => readableAccent(a, c.ink, surfaces);
   const textAccent = readable(accent);
-  const transition = Themes.TRANSITIONS.includes(direction.transition) ? direction.transition : theme.transition;
+  const transition = editorial ? 'cut' : Themes.TRANSITIONS.includes(direction.transition) ? direction.transition : theme.transition;
   const has = m => theme.motifs.includes(m);
   const random = rng(index + 7);
   const find = makeFinder(words);
@@ -526,6 +528,10 @@ function buildScene(o) {
     const cap = captionLayer(words, land);
     content = `<div class="center audiogram"><div class="ag-eyebrow">PODCAST</div><h1 class="ag-title">${esc(title)}</h1><div class="ag-wave">${'<i></i>'.repeat(land ? 48 : 36)}</div>${!words.length && (v.heading || v.quote) ? `<p class="sub">${esc(v.heading || v.quote)}</p>` : ''}</div>${cap.html}`;
     anim = [waveTimeline('.ag-wave i', envelope, land ? 48 : 36, 15, true), ...cap.lines];
+  } else if (editorial) {
+    const t = editorialScene({ visual: scene.visual || {}, opening: o.opening,
+      media: hero || media, duration: D, speech, find, esc, norm });
+    content = t.html; anim = t.lines; hits = t.hits;
   } else {
     const t = templateParts(scene.visual || {}, { land, words, speech, find, accent, textAccent, readable, ink: c.ink, bg: c.bg, theme, direction, random, energy, tone, index, step: beatPeriod ? Math.max(.06, Math.min(.2, beatPeriod / 2)) : 0 });
     content = t.html; anim = t.lines; hits = t.hits; ghost = has('blobs') && light ? null : t.ghost;
@@ -535,7 +541,8 @@ function buildScene(o) {
   // ---- Sahne görseli: konum (yönetmen) + çerçeve (tema) ----
   let heroHtml = '', heroBottom = 0, stageClass = '', heroFlow = false, heroW = 0, heroH = 0;
   const heroLines = [];
-  if (hero) {
+  if (editorial) stageClass = ' ss-stage';
+  if (hero && !editorial) {
     const place = heroPos === 'auto' ? (land ? 'side' : 'top') : heroPos === 'side' && !land ? 'top' : heroPos === 'top' && land ? 'side' : heroPos;
     const mode = hero.cutout ? 'cutout' : hero.edge ? 'studio' : 'photo';
     const frame = mode === 'cutout' || place === 'background' ? 'none' : theme.frame;
@@ -576,7 +583,7 @@ function buildScene(o) {
 
   // ---- Zemin (tema) ----
   const bgLayers = [], bgLines = [];
-  const mediaHtml = media?.file && !hero
+  const mediaHtml = media?.file && !hero && !editorial
     ? (media.kind === 'video'
       ? `<video class="media" id="bgmedia" src="${esc(media.file)}" muted playsinline data-start="0" data-duration="${duration}"></video>`
       : `<img class="media" id="bgmedia" src="${esc(media.file)}" alt="">`) + '<div class="shade"></div>'
@@ -592,7 +599,9 @@ function buildScene(o) {
     bgLayers.push(`<svg class="paper-tex" width="100%" height="100%"><filter id="pt"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="${index + 3}" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .24 0 0 0 .22 0"/></filter><rect width="100%" height="100%" filter="url(#pt)"/></svg>`);
     bgLayers.push(`<i class="fold" style="left:0;right:0;top:${land ? 48 : 38}%;height:2px"></i><i class="fold" style="top:0;bottom:0;left:${land ? 62 : 70}%;width:2px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.05),transparent)"></i>`);
   }
-  if (tornFill) {
+  if (editorial) {
+    bgLayers.push('<div class="ss-frame"></div><div class="ss-brush"></div>');
+  } else if (tornFill) {
     const cx = land ? 1300 : 560, cy = land ? 560 : (hero ? 560 : 860);
     bgLayers.push(`<svg class="torn" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polygon id="torn" points="${tornBlob(random, cx, cy, land ? 640 : 520, land ? 420 : 520)}" fill="${alpha(tornFill, light ? .85 : .35)}"/></svg>`);
     bgLines.push(`tl.fromTo('#torn',{scale:.9,transformOrigin:'50% 50%',opacity:0},{scale:1,opacity:1,duration:.6,ease:'power3.out'},0);`);
@@ -629,7 +638,7 @@ function buildScene(o) {
   if (has('grain')) bgLayers.push('<div class="grain"></div>');
   // El çizimi ok: görseli veya başlığı işaret eder
   let arrowHtml = '';
-  if (has('arrows')) {
+  if (has('arrows') && !editorial) {
     const pos = hero && heroFlow ? 'right:-30px;top:-150px;width:200px;height:146px' : hero && !land ? `left:${W - 330}px;top:${heroBottom - 40}px;width:220px;height:160px` : land ? 'left:44%;top:16%;width:240px;height:170px' : `left:${safe ? safe.left : 70}px;top:${safe ? safe.top + 20 : 300}px;width:220px;height:160px`;
     arrowHtml = `<svg class="arrow" style="${pos}" viewBox="0 0 220 160"><path id="arrowPath" d="M200 20 C150 30 90 60 60 120 M60 120 L58 82 M60 120 L96 108" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1"/></svg>`;
     bgLines.push(`tl.to('#arrowPath',{strokeDashoffset:0,duration:.7,ease:'power2.out'},${num(Math.min(D - .6, 1.2))});`);
@@ -641,7 +650,7 @@ function buildScene(o) {
   const logoH = logo ? Math.round(Math.min(safe ? 110 : 999, logo.size * (land ? .8 : 1))) : 0;
   const logoHtml = logo ? `<img class="logo" id="logo" src="${esc(o.logo)}" alt="" style="${logoPos};height:${logoH}px">` : '';
   const wave = waveMode === 'wave' && !audiogram ? `<div class="wave">${'<i></i>'.repeat(40)}</div>` : '';
-  const progress = `<div class="progress" style="--c:${accent}">${Array.from({ length: Math.min(total, 24) }, (_, k) => `<span class="${k < index ? 'on' : k === index ? 'now' : ''}"${k === index ? ' id="pnow"' : ''}></span>`).join('')}</div>`;
+  const progress = editorial ? '' : `<div class="progress" style="--c:${accent}">${Array.from({ length: Math.min(total, 24) }, (_, k) => `<span class="${k < index ? 'on' : k === index ? 'now' : ''}"${k === index ? ' id="pnow"' : ''}></span>`).join('')}</div>`;
 
   // ---- Hareket: enerji (tema) + geçiş (yönetmen/tema) ----
   const push = energy === 'calm' ? 1.03 : energy === 'normal' ? 1.05 : 1.08;
@@ -664,11 +673,11 @@ function buildScene(o) {
     ...sceneBeats.map((b, k) => `tl.fromTo('.halo',{opacity:1,scale:1.06},{opacity:.62,scale:1,duration:${num(Math.min(.42, beatPeriod * .85))},ease:'power2.out',immediateRender:false},${num(b)});` + (energy !== 'calm' && k % 4 === 0 && b > .4 && b < D - .5 ? `tl.fromTo('.flash',{opacity:.07},{opacity:0,duration:.3,immediateRender:false},${num(b)});` : '')),
     envelope?.length && !sceneBeats.length ? `(function(){var e=${JSON.stringify(envelope)};for(var k=0;k<e.length;k+=2)tl.to('.halo',{opacity:.55+e[k]*.45,duration:.12},k/15);})();` : '',
     // Kamera: sürekli itiş + (sakin değilse) vurgu anlarında kısa sarsıntı
-    `tl.fromTo('.camera',{scale:1,y:0,rotation:${energy === 'calm' ? 0 : land ? -.4 : -.6}},{scale:${push},y:${land ? -14 : -24},rotation:${energy === 'calm' ? 0 : land ? .4 : .6},duration:${D},ease:'sine.inOut'},0);`,
+    !editorial && `tl.fromTo('.camera',{scale:1,y:0,rotation:${energy === 'calm' ? 0 : land ? -.4 : -.6}},{scale:${push},y:${land ? -14 : -24},rotation:${energy === 'calm' ? 0 : land ? .4 : .6},duration:${D},ease:'sine.inOut'},0);`,
     ...(energy === 'calm' ? [] : hits.filter(t => t > .2 && t < D - .4).slice(0, energy === 'punchy' ? 6 : 3).map(t => `tl.to('.stage',{scale:${energy === 'punchy' ? 1.035 : 1.02},duration:.07,ease:'power2.out'},${num(t)});tl.to('.stage',{scale:1,duration:.35,ease:'power2.out'},${num(t + .07)});` + (energy === 'punchy' ? `tl.fromTo('.flash',{opacity:${light ? .08 : .16}},{opacity:0,duration:.35},${num(t)});` : ''))),
     ...enterLines,
-    `tl.fromTo('#pnow',{'--p':0},{'--p':1,duration:${D},ease:'none'},0);`,
-    logoHtml ? `tl.fromTo('#logo',{opacity:0,y:-10},{opacity:1,y:0,duration:.5},.2);` : '',
+    progress && `tl.fromTo('#pnow',{'--p':0},{'--p':1,duration:${D},ease:'none'},0);`,
+    logoHtml && !editorial ? `tl.fromTo('#logo',{opacity:0,y:-10},{opacity:1,y:0,duration:.5},.2);` : '',
     ...heroLines,
     ...anim,
     ...capLayer.lines,
@@ -691,7 +700,8 @@ function buildScene(o) {
   }
   const html = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><title>Sahne ${index + 1}</title>
-<style>${baseCss(W, H, theme, accent, accent2, textAccent)}${safeCss}</style></head>
+${Object.values(theme.fonts).some(font => Themes.LOCAL_FONTS.includes(font)) ? '<link rel="stylesheet" href="voice-theme-assets/stepperskip-fonts.css">' : ''}
+<style>${baseCss(W, H, theme, accent, accent2, textAccent)}${editorial ? editorialCss(land, accent) : ''}${safeCss}</style></head>
 <body>
 <div id="root" data-composition-id="root" data-width="${W}" data-height="${H}" data-start="0" data-duration="${D}">
   <div class="clip bg" data-start="0" data-duration="${D}">${bgLayers.join('')}</div>

@@ -10,7 +10,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   // HyperFrames derleyicisi yazı tiplerini adıyla Google Fonts'tan bir kez çekip önbelleğe alır
   const FONTS = ['Inter', 'Manrope', 'Montserrat', 'Poppins', 'Space Grotesk', 'Archivo Black', 'Anton', 'Bebas Neue', 'Oswald',
-    'Fraunces', 'Playfair Display', 'DM Serif Display', 'Nunito', 'JetBrains Mono', 'IBM Plex Mono', 'Caveat', 'Permanent Marker'];
+    'Fraunces', 'Playfair Display', 'DM Serif Display', 'Nunito', 'JetBrains Mono', 'IBM Plex Mono', 'Caveat', 'Permanent Marker', 'Barlow Condensed'];
+  const LOCAL_FONTS = ['Barlow Condensed', 'Space Grotesk', 'JetBrains Mono'];
   const BACKGROUNDS = ['glow', 'paper', 'grid', 'soft'];
   const CARDS = ['glass', 'paper', 'solid', 'outline'];
   const FRAMES = ['card', 'tape', 'polaroid', 'hud', 'soft'];
@@ -47,6 +48,17 @@
       fonts: { display: 'DM Serif Display', body: 'Nunito', label: 'Nunito' }, type: { weight: 400, case: 'normal', tracking: -1 },
       background: 'soft', card: 'solid', frame: 'soft', radius: 36, motifs: ['blobs', 'grain'],
       energy: 'calm', transition: 'zoom', emphasis: ['marker', 'circle'], logo: null
+    },
+    {
+      id: 'stepperskip', name: 'StepperSkip', builtIn: true,
+      description: '3D baskı ve maker rehberleri için sıcak kâğıt, sarı fırça alanı, bantlı görseller ve teknik işaretler.',
+      colors: { bg: '#f4f1ea', bg2: '#e8e1d3', ink: '#181818', muted: '#2b3a4a', card: '#fffdf7', accents: ['#f9b233'] },
+      fonts: { display: 'Barlow Condensed', body: 'Space Grotesk', label: 'JetBrains Mono' },
+      type: { weight: 800, case: 'normal', tracking: -1 },
+      background: 'paper', card: 'paper', frame: 'tape', radius: 4,
+      motifs: ['torn', 'tape', 'arrows', 'halftone', 'registration', 'grain'],
+      energy: 'normal', transition: 'slide', emphasis: ['marker', 'underline'],
+      logo: { file: 'stepperskip-logo.png', position: 'top-left', size: 106 }
     }
   ];
 
@@ -129,5 +141,5 @@ ${String(description || '').slice(0, 12000)}
 """`;
   }
 
-  return { FONTS, BACKGROUNDS, CARDS, FRAMES, MOTIFS, ENERGY, TRANSITIONS, EMPHASIS, BUILT_IN, normalizeTheme, byId, buildThemePrompt, pinBrandColors, contrast, isLight };
+  return { FONTS, LOCAL_FONTS, BACKGROUNDS, CARDS, FRAMES, MOTIFS, ENERGY, TRANSITIONS, EMPHASIS, BUILT_IN, normalizeTheme, byId, buildThemePrompt, pinBrandColors, contrast, isLight };
 });

@@ -1,0 +1,41 @@
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 800;
+  src: url('./barlow-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 800;
+  src: url('./barlow-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400 700;
+  src: url('./jetbrains-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400 700;
+  src: url('./jetbrains-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 400 700;
+  src: url('./space-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 400 700;
+  src: url('./space-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF;
+}

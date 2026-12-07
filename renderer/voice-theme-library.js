@@ -4,6 +4,7 @@
 (() => {
   const T = window.VoiceThemes;
   const FONT_GENERIC = f => /Fraunces|Playfair|DM Serif/.test(f) ? 'Georgia,"Times New Roman",serif' : /Mono/.test(f) ? 'Consolas,"Courier New",monospace' : /Caveat|Marker/.test(f) ? '"Segoe Print","Comic Sans MS",cursive' : /Anton|Bebas|Oswald|Archivo/.test(f) ? 'Impact,"Arial Narrow",sans-serif' : '"Segoe UI",Arial,sans-serif';
+  const previewFont = f => T.LOCAL_FONTS.includes(f) ? `"${f}",${FONT_GENERIC(f)}` : FONT_GENERIC(f);
   const LABELS = {
     background: { glow: 'Koyu ışıltı', paper: 'Kâğıt dokusu', grid: 'Teknik ızgara', soft: 'Yumuşak gradyan' },
     card: { glass: 'Cam', paper: 'Kâğıt', solid: 'Düz', outline: 'Çerçeve' },
@@ -22,6 +23,7 @@
   function preview(theme, big = false) {
     const c = theme.colors, a = c.accents[0], b2 = c.accents[1] || a;
     const box = el('div', 'vv-tp' + (big ? ' big' : ''));
+    if (theme.id === 'stepperskip') box.classList.add('vv-tp-stepperskip');
     const bg = theme.background === 'glow' ? `radial-gradient(circle at 25% 15%,${a}55,transparent 55%),radial-gradient(circle at 85% 90%,${b2}40,transparent 55%),${c.bg}`
       : theme.background === 'soft' ? `radial-gradient(circle at 30% 20%,${c.bg2},transparent 60%),radial-gradient(circle at 80% 85%,${a}38,transparent 55%),${c.bg}`
         : theme.background === 'grid' ? `linear-gradient(${a}22 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,${a}22 1px,transparent 1px) 0 0/18px 18px,${c.bg}`
@@ -29,9 +31,9 @@
     box.style.background = bg; box.style.color = c.ink;
     if (theme.motifs.includes('torn')) { const t = el('i', 'vv-tp-torn'); t.style.background = a; box.append(t); }
     if (theme.motifs.includes('hud') || theme.background === 'grid') for (const pos of ['tl', 'tr', 'bl', 'br']) { const h = el('i', 'vv-tp-hud ' + pos); h.style.borderColor = a; box.append(h); }
-    if (theme.label) { const l = el('span', 'vv-tp-label', theme.label); l.style.background = a; l.style.color = T.contrast(a, '#ffffff') >= T.contrast(a, '#111111') ? '#fff' : '#111'; l.style.fontFamily = FONT_GENERIC(theme.fonts.label); box.append(l); }
+    if (theme.label) { const l = el('span', 'vv-tp-label', theme.label); l.style.background = a; l.style.color = T.contrast(a, '#ffffff') >= T.contrast(a, '#111111') ? '#fff' : '#111'; l.style.fontFamily = previewFont(theme.fonts.label); box.append(l); }
     const h = el('div', 'vv-tp-head');
-    h.style.fontFamily = FONT_GENERIC(theme.fonts.display); h.style.fontWeight = theme.type.weight; h.style.textTransform = theme.type.case === 'upper' ? 'uppercase' : 'none';
+    h.style.fontFamily = previewFont(theme.fonts.display); h.style.fontWeight = theme.type.weight; h.style.textTransform = theme.type.case === 'upper' ? 'uppercase' : 'none';
     const w1 = el('span', '', 'Örnek '), w2 = el('span', 'vv-tp-mark', 'başlık');
     const emph = theme.emphasis[0];
     if (emph === 'marker') w2.style.background = `linear-gradient(transparent 58%,${a}d0 58%)`;
@@ -43,10 +45,13 @@
     card.style.background = theme.card === 'outline' ? 'transparent' : c.card; card.style.borderRadius = Math.min(theme.radius, 14) + 'px';
     card.style.border = theme.card === 'outline' ? `2px solid ${a}` : `1px solid ${c.ink}22`; card.style.color = c.ink;
     for (let k = 0; k < 2; k++) { const r = el('i', 'vv-tp-row'); r.style.background = k ? `${c.ink}33` : a; card.append(r); }
+    if (theme.frame === 'tape') card.classList.add('vv-tp-card-taped');
     const dots = el('div', 'vv-tp-dots');
     c.accents.slice(0, 4).forEach(x => { const d = el('i'); d.style.background = x; dots.append(d); });
     box.append(h, card, dots);
-    if (theme.logo?.thumb) { const lg = el('img', 'vv-tp-logo'); lg.src = theme.logo.thumb; lg.alt = ''; box.append(lg); }
+    const bundled = T.BUILT_IN.some(t => t.logo && t.logo.file === theme.logo?.file);
+    const logoSrc = theme.logo?.thumb || (bundled ? 'voice-theme-assets/' + theme.logo.file : '');
+    if (logoSrc) { const lg = el('img', 'vv-tp-logo ' + theme.logo.position); lg.src = logoSrc; lg.alt = ''; box.append(lg); }
     return box;
   }
 

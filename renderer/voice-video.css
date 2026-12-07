@@ -178,6 +178,14 @@
 .vv-tp-hud.bl { bottom: 4%; left: 5%; border-bottom-width: 2px; border-left-width: 2px; }
 .vv-tp-hud.br { bottom: 4%; right: 5%; border-bottom-width: 2px; border-right-width: 2px; }
 .vv-tp-logo { position: absolute; top: 4%; right: 6%; width: 22%; max-height: 12%; object-fit: contain; }
+.vv-tp-logo.top-left, .vv-tp-logo.bottom-left { left: 6%; right: auto; }
+.vv-tp-logo.bottom-left, .vv-tp-logo.bottom-right { top: auto; bottom: 4%; }
+.vv-tp-card-taped { position: relative; }
+.vv-tp-card-taped::before { content: ''; position: absolute; width: 34%; height: 22%; top: -11%; right: 7%; background: #dec27cad; transform: rotate(8deg); }
+.vv-tp-stepperskip .vv-tp-head { background:#181818; color:#f4f1ea; padding:.3em .45em; text-transform:uppercase !important;
+  clip-path:polygon(0 6%,25% 2%,46% 5%,70% 0,99% 4%,100% 96%,70% 93%,47% 100%,26% 94%,0 98%); }
+.vv-tp-stepperskip .vv-tp-torn { left:-17%; top:38%; right:auto; width:83%; height:44%; }
+.vv-tp-stepperskip .vv-tp-card { border-color:#2b3a4a !important; }
 
 .vv-theme-modal { width: 1080px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
 .vv-theme-modal .modal-head { gap: 10px; }

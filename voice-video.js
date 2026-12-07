@@ -503,6 +503,9 @@ function register({ ipcMain, app, getWin, loadSettings, providerClient, ffmpeg, 
   const themeRoot = () => path.join(app.getPath('userData'), 'voice-themes');
   const themeFile = () => path.join(themeRoot(), 'themes.json');
   const logoDir = () => path.join(themeRoot(), 'logos');
+  const themeAssets = path.join(__dirname, 'renderer', 'voice-theme-assets');
+  const bundledLogos = new Set(Themes.BUILT_IN.flatMap(t => t.logo ? [t.logo.file] : []));
+  const logoPath = file => path.join(bundledLogos.has(file) ? themeAssets : logoDir(), file);
   function readThemes() {
     try { const list = JSON.parse(fs.readFileSync(themeFile(), 'utf8')); return Array.isArray(list) ? list.slice(0, 40).map(t => Themes.normalizeTheme(t)) : []; }
     catch { return []; }
@@ -514,19 +517,19 @@ function register({ ipcMain, app, getWin, loadSettings, providerClient, ffmpeg, 
   }
   function resolveTheme(id) {
     const custom = readThemes().find(t => t.id === id);
-    return custom || Themes.BUILT_IN.find(t => t.id === id) || Themes.BUILT_IN[0];
+    return Themes.BUILT_IN.find(t => t.id === id) || custom || Themes.BUILT_IN[0];
   }
   async function logoThumb(file) { return fs.existsSync(file) ? thumbnail(file, false) : ''; }
   ipcMain.handle('vv-themes', async () => {
     const custom = readThemes();
-    for (const t of custom) if (t.logo) t.logo.thumb = await logoThumb(path.join(logoDir(), t.logo.file));
+    for (const t of custom) if (t.logo) t.logo.thumb = await logoThumb(logoPath(t.logo.file));
     return { builtIn: Themes.BUILT_IN, custom };
   });
   ipcMain.handle('vv-theme-save', (event, theme) => {
     try {
       const t = Themes.normalizeTheme(theme);
       if (Themes.BUILT_IN.some(b => b.id === t.id)) t.id = 'custom-' + crypto.randomBytes(4).toString('hex');
-      if (t.logo && !fs.existsSync(path.join(logoDir(), t.logo.file))) t.logo = null;
+      if (t.logo && !fs.existsSync(logoPath(t.logo.file))) t.logo = null;
       const list = readThemes().filter(x => x.id !== t.id);
       if (list.length >= 40) return { error: 'En fazla 40 özel tema kaydedilebilir.' };
       list.push(t); writeThemes(list);
@@ -546,7 +549,7 @@ function register({ ipcMain, app, getWin, loadSettings, providerClient, ffmpeg, 
       themes: themes.map(t => {
         const out = { ...t }; delete out.builtIn;
         if (t.logo) {
-          const src = path.join(logoDir(), t.logo.file);
+          const src = logoPath(t.logo.file);
           out.logo = fs.existsSync(src) ? { position: t.logo.position, size: t.logo.size, data: fs.readFileSync(src).toString('base64') } : null;
         }
         return out;
@@ -826,17 +829,23 @@ function register({ ipcMain, app, getWin, loadSettings, providerClient, ffmpeg, 
       const theme = resolveTheme(String(job.themeId || ''));
       let logoFile = null;
       if (theme.logo) {
-        const src = path.join(logoDir(), theme.logo.file);
+        const src = logoPath(theme.logo.file);
         if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(mediaDir, theme.logo.file)); logoFile = 'media/' + theme.logo.file; }
         else warnings.push('Temanın logo dosyası bulunamadı; logosuz üretildi.');
       }
 
       // 4) Render — sahne başına kompozisyon; içerik özeti aynıysa önceki görüntü kullanılır
       const e = await ensureEngine();
+      const comparison = theme.id === 'stepperskip' && timed.find(s => s.visual?.type === 'comparison')?.visual;
+      const opening = comparison ? [comparison.left, comparison.right].filter(side => side?.title) : null;
       fs.copyFileSync(e.gsap, path.join(renderDir, 'gsap.min.js'));
+      if (Object.values(theme.fonts).some(font => Themes.LOCAL_FONTS.includes(font))) {
+        fs.cpSync(themeAssets, path.join(renderDir, 'voice-theme-assets'), { recursive: true });
+      }
       const plan = timed.map((s, i) => {
         const envelope = waveMode === 'none' ? null : envelopeFromPcm(Buffer.concat([audio[i].pcm, Buffer.alloc(Math.max(0, Math.round((s.duration - s.speech) * SAMPLE_RATE)) * 2)]), SAMPLE_RATE);
         const input = { scene: { visual: s.visual, direction: s.direction }, theme, logo: logoFile, index: i, total: timed.length, duration: s.duration, speech: s.speech, words: s.words, format, media: media[i] && { kind: media[i].kind, file: 'media/' + media[i].file }, hero: heroes[i], waveMode, envelope, title, captions: !!job.captions, safeArea: job.safeArea !== false, beats: s.beats, beatPeriod: beat ? beat.period : 0 };
+        if (opening && i === 0) input.opening = opening;
         const { html, sfx, transition } = buildScene(input);
         return { i, html, sfx, transition, input, out: path.join(segDir, `seg-${hash(html)}.mp4`) };
       });
