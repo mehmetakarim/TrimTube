@@ -1,0 +1,11 @@
+TrimTube vendor snapshot: Subtle f7cdcf9a5c695c22b90b74013b8cdfef20f2e51c
+https://github.com/0xpratzyy/subtle
+Subtle source/styles/group scripts: MIT (LICENSE.txt).
+The adapter supplies the timeline and font paths. HyperFrames captures the
+transparent layer; the Remotion runtime is not bundled. CSS easing/color
+interpolation is implemented by the adapter. React and React DOM are bundled
+under their MIT notices. Font OFL notices accompany renderer/caption-fonts.
+The browser bundle also includes @remotion/layout-utils (MIT).
+To rebuild with the pinned Subtle site dependencies installed with --ignore-scripts:
+set NODE_PATH to the reference site's node_modules, then run:
+node node_modules/esbuild/bin/esbuild renderer/subtle-engine/source/entry.tsx --bundle --format=iife --platform=browser --minify --define:process.env.NODE_ENV='"production"' --outfile=renderer/subtle-engine/player.js

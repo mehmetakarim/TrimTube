@@ -1,3 +1,5 @@
+const SubtleOverlay = require('./subtle-overlay');
+const CaptionStyles = require('./renderer/caption-styles');
 const PublishPackage = require('./publish-package');
 const TranscriptStore = require('./transcript-store');
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } = require('electron');
@@ -8,7 +10,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
-const { pathToFileURL } = require('url');
+const { pathToFileURL, fileURLToPath } = require('url');
 
 // macOS'ta GUI/Finder üzerinden başlatıldığında Homebrew ve yerel bin yollarını PATH'e ekle
 if (process.platform === 'darwin') {
@@ -203,6 +205,7 @@ function resolveTracker() {
 let YTDLP = resolveYtdlp();   // whenReady'de ensureYtdlpWritable ile yazılabilir kopyaya taşınır
 const FFMPEG = resolveFfmpeg();
 const TRACKER = resolveTracker();
+const CAPTION_TOOL = app.isPackaged && TRACKER.prefix.length === 0 ? TRACKER.cmd : null;
 
 // Dondurulmuş takip ikilisi hiç açılamadığında (PyInstaller bootloader hatası)
 // ham "Failed to load Python DLL / LoadLibrary" çıktısı kullanıcıya hiçbir şey
@@ -621,9 +624,9 @@ function toSec(hms) {
 
 // Bir alt süreci çalıştırır, stdout satırlarını onLine'a iletir.
 // UTF-8 karakterlerin chunk sınırında bölünmemesi için StringDecoder kullanır.
-function runProc(cmd, args, onLine, cwd) {
+function runProc(cmd, args, onLine, cwd, env = procEnv) {
   return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { windowsHide: true, env: procEnv, cwd });
+    const proc = spawn(cmd, args, { windowsHide: true, env, cwd });
     currentProc = proc;
     const dec = new StringDecoder('utf8');
     let buf = '';
@@ -668,7 +671,7 @@ ipcMain.handle('waveform', async (e, { url, start, duration, videoId, localPath 
   // Yerel dosya modu: dalga formu doğrudan kaynak dosyadan (en hızlı yol);
   // YouTube modu: önce önbellek, yoksa uzak önizleme akışı
   const localFile = (localPath && fs.existsSync(localPath)) ? localPath : findCachedMedia(videoId);
-  const input = localFile || url;
+  const input = localFile || previewInput(url, videoId);
   if (!input) return null;
   // Yeni bir istek eskisinin yerini alıyor — bu normal/beklenen bir iptal,
   // hata değil. supersededByNewer bayrağı aşağıda "hata" olarak loglanmasını
@@ -728,7 +731,7 @@ let filmstripProc = null;
 
 ipcMain.handle('filmstrip', async (e, { url, duration, videoId, localPath }) => {
   const localFile = (localPath && fs.existsSync(localPath)) ? localPath : findCachedMedia(videoId);
-  const input = localFile || url;
+  const input = localFile || previewInput(url, videoId);
   if (!input || !duration || duration <= 0) return null;
   if (filmstripProc) { filmstripProc.supersededByNewer = true; try { filmstripProc.kill(); } catch {} filmstripProc = null; }
 
@@ -777,6 +780,46 @@ ipcMain.handle('filmstrip', async (e, { url, duration, videoId, localPath }) => 
   });
 });
 
+const captionSceneCache = new Map();
+ipcMain.handle('caption-style-preview', async (_event, request) => {
+  const {id, appearance, words, duration, source, start=0, layout} = request || {};
+  if (!CaptionStyles.get(id) || !Array.isArray(words) || !words.length || words.length > 20000 ||
+      !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(start) || start<0) return null;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'trimtube-subtle-preview-'));
+  try {
+    const run = (cmd,args,onLine=()=>{}) => new Promise(resolve => {
+      execFile(cmd,args,{env:procEnv,windowsHide:true,timeout:25000,maxBuffer:4*1024*1024},
+        (err,stdout,stderr)=>{String(stdout||'').split(/\r?\n/).forEach(onLine);resolve({code:err ? -1 : 0,stderr});});
+    });
+    const input = source?.localPath && fs.existsSync(source.localPath) ? source.localPath : previewInput(source?.url,source?.videoId);
+    let cuts=[];
+    if (input) {
+      const fileStat=fs.existsSync(input)?fs.statSync(input):null;
+      const key=JSON.stringify([input,fileStat?.mtimeMs,start,duration]);
+      if(!captionSceneCache.has(key)) {
+        if(captionSceneCache.size>=12)captionSceneCache.delete(captionSceneCache.keys().next().value);
+        const pending=SubtleOverlay.sceneCuts({ffmpeg:FFMPEG,run,source:input,start,duration,cancelled:()=>false});
+        captionSceneCache.set(key,pending);
+        pending.catch(()=>captionSceneCache.delete(key));
+      }
+      cuts=await captionSceneCache.get(key);
+    }
+    return await SubtleOverlay.prepare({dir,id,appearance,layout,words,total:duration,dims:{w:360,h:640},cuts,
+      python:resolvePython(),captionTool:CAPTION_TOOL,run,cancelled:()=>false});
+  } catch { return null; }
+  finally { try {fs.rmSync(dir,{recursive:true,force:true});} catch {} }
+});
+
+ipcMain.handle('caption-first-frame', (e, { url, videoId, localPath }) => {
+  const input = (localPath && fs.existsSync(localPath)) ? localPath : previewInput(url, videoId);
+  if (!input) return null;
+  return new Promise(resolve => {
+    execFile(FFMPEG, ['-v','error','-i',input,'-frames:v','1','-vf','scale=480:-2','-c:v','mjpeg','-f','image2pipe','pipe:1'],
+      { encoding:'buffer', timeout:12000, maxBuffer:2*1024*1024, windowsHide:true, env:procEnv },
+      (error, bytes) => resolve(error || !bytes.length ? null : 'data:image/jpeg;base64,' + bytes.toString('base64')));
+  });
+});
+
 ipcMain.handle('get-default-folder', () => app.getPath('downloads'));
 
 ipcMain.handle('choose-folder', async () => {
@@ -794,14 +837,29 @@ ipcMain.handle('choose-image', async () => {
   return res.canceled ? null : res.filePaths[0];
 });
 
+function youtubePreviewDirectory() { return path.join(cacheDirPath(), 'youtube-previews-v1'); }
+function previewInput(url, videoId) {
+  if (typeof url !== 'string' || !url.startsWith('file:')) return url;
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId || '')) return null;
+  try {
+    const expected = path.join(youtubePreviewDirectory(), `${videoId}.mp4`);
+    return fileURLToPath(url) === expected && fs.existsSync(expected) ? expected : null;
+  } catch { return null; }
+}
+const youtubePreview = require('./youtube-preview').createPreview({
+  directory: youtubePreviewDirectory, executable: () => YTDLP, ffmpeg: FFMPEG, env: procEnv
+});
+ipcMain.handle('youtube-preview', (e, request) => youtubePreview.prepare(request));
+ipcMain.handle('youtube-preview-cancel', () => youtubePreview.cancel());
+app.on('before-quit', () => youtubePreview.cancel());
 ipcMain.handle('get-info', (e, url) => {
   return new Promise((resolve, reject) => {
     execFile(
       YTDLP,
-      ['-j', '--no-playlist', '--no-warnings', url],
-      { maxBuffer: 100 * 1024 * 1024, env: procEnv },
+      ['--ignore-config', '--js-runtimes', 'node', '--socket-timeout', '20', '--retries', '1', '-j', '--no-playlist', '--no-warnings', '--', url],
+      { maxBuffer: 100 * 1024 * 1024, env: procEnv, windowsHide: true, timeout: 120000 },
       (err, stdout, stderr) => {
-        if (err) return reject(new Error(extractError(stderr)));
+        if (err) return reject(new Error(err.killed ? 'Video bilgisi 120 saniyede alınamadı. Bağlantıyı kontrol edip yeniden deneyin.' : extractError(stderr || err.message)));
         try {
           const j = JSON.parse(stdout);
           // Önizleme için ses+görüntü içeren (progressive) bir mp4 akışı seç;
@@ -814,6 +872,7 @@ ipcMain.handle('get-info', (e, url) => {
           const preferred = prog.filter(f => (f.height || 0) <= 480).pop() || prog[0];
           resolve({
             id: j.id,
+            youtube: j.extractor_key === 'Youtube',
             title: j.title,
             duration: j.duration,
             thumbnail: j.thumbnail,
@@ -1315,6 +1374,64 @@ function assEscape(s) {
 // Animasyonlu altyazı ASS dosyası üretir; dosya adı cwd=tmpDir ile göreli
 // kullanılır. marginV, format tanımlarındaki libass PlayRes(288) ölçeğinden
 // gerçek çıktı yüksekliğine ölçeklenir (ASS'ın PlayRes'i = çıktı boyutu).
+function writeGalleryAss(dir, words, id, appearance, dims, layout, filename) {
+  const style = CaptionStyles.get(id), options = CaptionStyles.settings(id, appearance);
+  const bgr = color => color.slice(5,7) + color.slice(3,5) + color.slice(1,3);
+  const primary = bgr(style.color || '#ffffff');
+  const background = style.fill ? '00' + bgr(style.fill) : '70000000';
+  const stamp = t => ReviewData.stamp(t).replace(/,(\d{2})\d$/, '.$1');
+  const width = Math.round(dims.w * (layout?.side ?? style.side) / 100);
+  const position = layout?.bottom == null ? options.position : 100 - layout.bottom;
+  const fontSize = Math.round(dims.h * style.size * options.scale / 100);
+  const face = style.typeface || {family:'Arial'};
+  const highlight = style.highlightFace;
+  const weight = f => f.bold ? 1 : 0;
+  const italic = f => f.italic ? 1 : 0;
+  const fontTags = f => `\\fn${f.family}\\b${weight(f)}\\i${italic(f)}`;
+  const fontDir = path.join(dir,'caption-fonts');
+  fs.mkdirSync(fontDir,{recursive:true});
+  for (const entry of [face,highlight,style.numberFace]) {
+    if (entry?.file) fs.copyFileSync(path.join(__dirname,'renderer','caption-fonts',entry.file),path.join(fontDir,entry.file));
+  }
+  const border = style.mode === 'box' ? 3 : 1;
+  const outline = border === 3 ? Math.max(2, Math.round(fontSize*.13)) : Math.max(1, Math.round(fontSize*.055));
+  const events = CaptionStyles.events(ReviewData,words,id).map(event => {
+    const scale = Math.round(CaptionStyles.scaleAt(style,0)*100);
+    const motion = scale === 100 ? '' : `\\fscx${scale}\\fscy${scale}\\t(0,120,\\fscx100\\fscy100)`;
+    const placement = `{\\pos(${Math.round(dims.w/2)},${Math.round(dims.h*position/100)})${motion}}`;
+    const text = CaptionStyles.words(id,options,event).map((word,index) => {
+      if (id === 'subtle-glide') {
+        const offset = Math.max(0,Math.round((event.times[index]-event.start)*1000));
+        const size = Math.round(fontSize*(word.scale||1));
+        const startSize = word.active ? Math.max(1,Math.round(size*.1)) : size;
+        const fade = word.active ? 167 : 67;
+        const tint = word.active ? bgr(options.accent) : primary;
+        return `{${fontTags(word.face||face)}\\1c&H${tint}&\\fs${startSize}\\1a&HFF&\\t(${offset},${offset+fade},\\1a&H00&\\fs${size})}${assEscape(word.text)}`;
+      }
+      const selectedFace = word.face || face;
+      const size = Math.round(fontSize*(word.scale||1));
+      const tint = word.active ? bgr(options.accent) : primary;
+      const offset = Math.max(0,Math.round(((event.times?.[index]??event.start)-event.start)*1000));
+      const reveal = style.semantic && style.reveal ? `\\1a&HFF&\\t(${offset},${offset+67},\\1a&H00&)` : '';
+      return `{${fontTags(selectedFace)}\\1c&H${tint}&\\fs${size}${reveal}}${assEscape(word.text)}`;
+    }).join(style.mode === 'stack' ? '\\N' : ' ');
+    return `Dialogue: 0,${stamp(event.start)},${stamp(event.end)},Gallery,,0,0,0,,${placement}${text}`;
+  });
+  fs.writeFileSync(path.join(dir,filename), `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${dims.w}
+PlayResY: ${dims.h}
+WrapStyle: 0
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
+Style: Gallery, ${face.family}, ${fontSize}, &H00${primary}, &H${border === 3 ? background : '28000000'}, &H${background}, ${face.bold ? -1 : 0}, ${border}, ${outline}, ${options.shadow ? Math.max(1, Math.round(fontSize*.08)) : 0}, 5, ${width}, ${width}, 0
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${events.join('\n')}
+`, 'utf8');
+  return filename;
+}
+
 function writeKaraokeAss(dir, words, styleName, dims, marginV288, fname, sidePercent = null) {
   const fmtT = (sec) => {
     const cs = Math.max(0, Math.round(sec * 100));
@@ -1474,6 +1591,9 @@ async function exportMedia(e, opts, allocateSequenceDir) {
   // Marka öğeleri (Faz 6): logo/watermark + başlık metni
   const watermark = (hasVisual && opts.watermark && opts.watermark.file && fs.existsSync(opts.watermark.file)) ? opts.watermark : null;
   const titleText = (hasVisual && opts.titleText && String(opts.titleText).trim()) ? String(opts.titleText).trim() : null;
+  const jobId = /^[a-f0-9]{12}$/.test(opts.jobId || '') ? opts.jobId : crypto.randomBytes(6).toString('hex');
+  const safeTitle = Array.from(sanitizeName(title || 'video')).slice(0,100).join('').replace(/[. ]+$/,'') || 'video';
+  const jobSuffix = opts.proof ? '' : ` [${jobId}]`;
   const needPost = !!opts.proof || !!opts.sequence || (isAudio && !!localFile) || !!trim || wantSubs || !!watermark || !!titleText || formats.some(f => f !== 'original') || formats.length > 1;
 
   // --- Basit durum: kesme/dönüştürme yok → doğrudan hedef klasöre indir ---
@@ -1481,14 +1601,15 @@ async function exportMedia(e, opts, allocateSequenceDir) {
     if (localFile) {
       // Yerel dosyada hiçbir işlem seçilmemişse dosya olduğu gibi kopyalanır
       try {
-        fs.copyFileSync(localFile, path.join(folder, `${sanitizeName(title)}${path.extname(localFile)}`));
-        return { ok: true };
+        const target = uniquePath(path.join(folder, `${safeTitle}${jobSuffix}${path.extname(localFile)}`));
+        fs.copyFileSync(localFile,target,fs.constants.COPYFILE_EXCL);
+        return {ok:true,files:[target]};
       } catch (err) {
         return { ok: false, error: 'Dosya kopyalanamadı: ' + err.message };
       }
     }
     win.webContents.send('phase', 'download');
-    const dl = await runYtdlp([...qualityArgs(quality), '-o', path.join(folder, '%(title)s.%(ext)s'), url]);
+    const dl = await runYtdlp([...qualityArgs(quality), '-o', path.join(folder, `%(title).100B${jobSuffix}.%(ext)s`), '--no-overwrites', url]);
     if (cancelRequested) return { ok: false, cancelled: true };
     if (dl.code !== 0) return { ok: false, error: extractError(dl.stderr) };
     return { ok: true };
@@ -1545,7 +1666,7 @@ async function exportMedia(e, opts, allocateSequenceDir) {
   if (wantSubs) {
     // Only reviewed text is accepted; export never transcribes or fetches again.
     const content = subtitle.srt;
-    if (ANIMATED_SUB_STYLES.has(subtitle.style)) {
+    if (ANIMATED_SUB_STYLES.has(subtitle.style) || CaptionStyles.get(subtitle.style)) {
       subAnimWords = subtitle.words?.length ? subtitle.words : srtToWords(content);
       if (!subAnimWords.length) { cleanupTmp(); return { ok: false, error: 'Altyazı kelimeleri bulunamadı.' }; }
     } else {
@@ -1561,13 +1682,13 @@ async function exportMedia(e, opts, allocateSequenceDir) {
 
   // Ortak çıktı adı parçaları
   const baseSuffix = opts.sequence ? ' [kurgu]' : trim ? ` [${trim.start.replace(/:/g, '.')}-${trim.end.replace(/:/g, '.')}]` : '';
-  const subSuffix = (subStyleBase || subAnimWords) ? ' [altyazılı]' : '';
+  const subSuffix = (subStyleBase || subAnimWords) ? ` [${CaptionStyles.get(subtitle.style)?.label || (Object.hasOwn(CaptionStyles.legacy,subtitle.style) ? CaptionStyles.legacy[subtitle.style] : 'altyazılı')}]` : '';
   const brandSuffix = (watermark || titleText) ? ' [marka]' : '';
   const targetFor = (fmt, tracked) => {
     // GIF'e altyazı/marka uygulanmadığından adına da o etiketler girmez
-    if (fmt === 'gif') return path.join(folder, `${sanitizeName(title)}${baseSuffix} [gif].gif`);
+    if (fmt === 'gif') return uniquePath(path.join(folder, `${safeTitle}${baseSuffix} [gif]${jobSuffix}.gif`));
     const fmtSuffix = fmt === 'vertical' ? (tracked ? ' [9x16 takipli]' : ' [9x16]') : FORMAT_DEFS[fmt].suffix;
-    return path.join(folder, `${sanitizeName(title)}${baseSuffix}${fmtSuffix}${subSuffix}${brandSuffix}.${isAudio ? 'mp3' : 'mp4'}`);
+    return uniquePath(path.join(folder, `${safeTitle}${baseSuffix}${fmtSuffix}${subSuffix}${brandSuffix}${jobSuffix}.${isAudio ? 'mp3' : 'mp4'}`));
   };
 
   // Orijinal format için kaynak boyutu (watermark/başlık oransal ölçeği); yalnızca
@@ -1673,6 +1794,15 @@ async function exportMedia(e, opts, allocateSequenceDir) {
 
     // --- Format döngüsü: seçilen her format ayrı dosya üretir ---
     win.webContents.send('phase', 'convert');
+    let cuts = [];
+    if (subAnimWords && CaptionStyles.get(subtitle.style)) {
+      win.webContents.send('log','Altyazı için sahne geçişleri bulunuyor…');
+      let offset=0;
+      const joins=(opts.sequence || []).slice(0,-1).map(clip=>(offset+=clip.end-clip.start));
+      cuts=await SubtleOverlay.sceneCuts({ffmpeg:FFMPEG,run:runProc,source:cacheFile,
+        start:trim?toSec(trim.start):0,duration:clipSec,joins,cancelled:()=>cancelRequested});
+      if(cancelRequested){cleanupTmp();return {ok:false,cancelled:true};}
+    }
     const outFiles = []; // üretilen dosyalar (toast'taki "Sıkıştır" kısayolu için)
     for (let i = 0; i < formats.length; i++) {
       const fmt = formats[i];
@@ -1717,14 +1847,30 @@ async function exportMedia(e, opts, allocateSequenceDir) {
       const layout = opts.publishLayouts?.[fmt];
       const bottom = Number.isFinite(layout?.bottom) ? Math.max(5,Math.min(45,layout.bottom)) : subBottom;
       const side = Number.isFinite(layout?.side) ? Math.max(3,Math.min(30,layout.side)) : subSide;
-      const sf = subAnimWords
-        ? 'subtitles=' + writeKaraokeAss(tmpDir, subAnimWords, subtitle.style, outDims, bottom * 2.88, `anim_${fmt}.ass`, side)
-        : subFilterFor(bottom, side);
-      if (sf) baseParts.push(sf);
-      if (titleText) {
-        writeTitleAss(tmpDir, titleText, outDims, Number(opts.titleSeconds) || 3);
-        baseParts.push('subtitles=title.ass'); // cwd=tmpDir ile göreli
+      const nativeStyle = subAnimWords && CaptionStyles.get(subtitle.style);
+      let overlayFile = null, behindFile = null, maskFile = null;
+      if (nativeStyle) {
+        const layers = await SubtleOverlay.render({
+          dir:path.join(tmpDir,`subtle_${fmt}`), id:subtitle.style, appearance:subtitle.appearance,
+          layout, words:subAnimWords, dims:outDims, total:clipSec, cuts,
+          matte:()=>SubtleOverlay.personMatte({dir:tmpDir,source:tracked?trackClipFile:cacheFile,
+            seek:!tracked&&trim?['-ss',trim.start]:[],filters:baseParts,offset:opts.proof?.start||0,
+            length:opts.proof?.duration||clipSec,ffmpeg:FFMPEG,python:resolvePython(),captionTool:CAPTION_TOOL,run:runProc,cancelled:()=>cancelRequested}),
+          start:opts.proof?.start || 0, duration:opts.proof?.duration || clipSec,
+          python:resolvePython(), captionTool:CAPTION_TOOL, ffmpeg:FFMPEG, run:runProc,
+          cancelled:()=>cancelRequested, notify:message=>win.webContents.send('log',message)
+        });
+        if (cancelRequested) { cleanupTmp(); return {ok:false,cancelled:true}; }
+        if (!layers?.front) throw Error('Subtle altyazı katmanı oluşturulamadı.');
+        overlayFile=layers.front; behindFile=layers.behind; maskFile=layers.behind?layers.mask:null;
+      } else {
+        const sf = subAnimWords
+          ? 'subtitles=' + writeKaraokeAss(tmpDir,subAnimWords,subtitle.style,outDims,bottom*2.88,`anim_${fmt}.ass`,side)
+          : subFilterFor(bottom,side);
+        if (sf) baseParts.push(sf);
       }
+      if (titleText) writeTitleAss(tmpDir,titleText,outDims,Number(opts.titleSeconds)||3);
+      if (titleText && !overlayFile) baseParts.push('subtitles=title.ass');
       const baseChain = baseParts.join(',');
 
       // Takipli çıktı, önceden kesilmiş klipten okur (-ss gerekmez);
@@ -1738,6 +1884,35 @@ async function exportMedia(e, opts, allocateSequenceDir) {
 
       // Watermark: ikinci girdi (logo) + filter_complex overlay; yoksa düz -vf
       const buildArgs = (hwaccel, venc) => {
+        if (overlayFile) {
+          const offset=opts.proof?.start||0;
+          const filters = [];
+          let base='base';
+          if(maskFile) {
+            filters.push(`[0:v]${baseChain||'null'},split[base][person]`,
+              `[2:v]setpts=PTS-STARTPTS+${offset}/TB[back]`,
+              `[3:v]scale=${outDims.w}:${outDims.h},format=gray,setpts=PTS-STARTPTS+${offset}/TB[mask]`,
+              '[base][back]overlay=eof_action=pass:repeatlast=0[backdrop]',
+              '[person]format=yuva420p[personAlpha]',
+              '[personAlpha][mask]alphamerge=eof_action=pass:repeatlast=0[foreground]',
+              '[backdrop][foreground]overlay=eof_action=pass:repeatlast=0[masked]');
+            base='masked';
+          } else filters.push(`[0:v]${baseChain||'null'}[base]`);
+          filters.push(`[1:v]setpts=PTS-STARTPTS+${offset}/TB[caption]`,
+            `[${base}][caption]overlay=eof_action=pass:repeatlast=0[captioned]`);
+          let output = 'captioned';
+          if (titleText) { filters.push('[captioned]subtitles=title.ass[branded]'); output='branded'; }
+          if (watermark) {
+            const pad=Math.round(outDims.w*.03);
+            const height=Math.round(outDims.h*Math.min(20,Math.max(4,Number(watermark.size)||9))/100);
+            filters.push(`[${maskFile?4:2}:v]scale=${Math.round(outDims.w*.35)}:${height}:force_original_aspect_ratio=decrease[wm]`);
+            filters.push(`[${output}][wm]overlay=${watermarkOverlayExpr(watermark.position,pad)}[out]`);
+            output='out';
+          }
+          return ['-y',...hwaccel,...mainInput,'-i',overlayFile,...(maskFile?['-i',behindFile,'-i',maskFile]:[]),...(watermark?['-i',watermark.file]:[]),
+            '-filter_complex',filters.join(';'),'-map',`[${output}]`,'-map','0:a?',...venc,
+            '-c:a','aac','-b:a','192k',...durArg,'-progress','pipe:1','-nostats',target];
+        }
         if (watermark) {
           const pad = Math.round(outDims.w * 0.03);
           const logoFraction = Math.min(20, Math.max(4, Number(watermark.size) || 9)) / 100;
@@ -1850,7 +2025,7 @@ ipcMain.handle('track-preview', async (e, { url, videoId, localFile, start, dura
   cleanupTrackPrevTmp(); // önceki önizlemenin klibini bırak
   // Kaynak önceliği: yerel dosya > önbellekteki tam video > 360p önizleme akışı
   const local = (localFile && fs.existsSync(localFile)) ? localFile : findCachedMedia(videoId);
-  const input = local || url;
+  const input = local || previewInput(url, videoId);
   if (!input) return { error: 'Önizleme için kaynak bulunamadı.' };
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-trackprev-'));

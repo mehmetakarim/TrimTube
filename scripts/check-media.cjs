@@ -27,11 +27,101 @@ const context = vm.createContext({
   Buffer, URL, setTimeout, clearTimeout, AbortController,
   fetch: () => { throw Error('Network is disabled in local media tests'); }
 });
-vm.runInContext(fs.readFileSync(path.join(root, 'main.js'), 'utf8') + '\nwin = {webContents:{send:(...args)=>globalThis.events.push(args)}}; getEncoder = async () => "libx264"; globalThis.titleAss = writeTitleAss; globalThis.karaokeAss = writeKaraokeAss; globalThis.subtitleWords = srtToWords; globalThis.generateTts = geminiTts; globalThis.generateText = geminiRequest;', Object.assign(context, { events }));
+vm.runInContext(fs.readFileSync(path.join(root, 'main.js'), 'utf8') + '\nwin = {webContents:{send:(...args)=>globalThis.events.push(args)}}; getEncoder = async () => "libx264"; globalThis.galleryAss = writeGalleryAss; globalThis.titleAss = writeTitleAss; globalThis.karaokeAss = writeKaraokeAss; globalThis.subtitleWords = srtToWords; globalThis.generateTts = geminiTts; globalThis.generateText = geminiRequest;', Object.assign(context, { events }));
 const invoke = (name, data) => handlers.get(name)({}, data);
 const checks = [];
 const base = { localFile: source, id: 'qa', title: 'Yerel test', folder: out, quality: 'best', formats: ['original'], duration: 2 };
 async function main() {
+  const savedJob={...base,title:'Aynı kuyruk çıktısı',trim:{start:'0',end:'1'},jobId:'a1b2c3d4e5f6'};
+  const firstJob=await invoke('download',savedJob);
+  assert.ok(firstJob.ok,firstJob.error);
+  const savedBytes=fs.readFileSync(firstJob.files[0]);
+  const secondJob=await invoke('download',savedJob);
+  assert.ok(secondJob.ok,secondJob.error);
+  assert.notEqual(firstJob.files[0],secondJob.files[0]);
+  assert.deepEqual(fs.readFileSync(firstJob.files[0]),savedBytes);
+  assert.match(path.basename(firstJob.files[0]),/\[a1b2c3d4e5f6\]/);
+  checks.push('Repeated queued export preserves the existing file and uses its job id');
+  const style={behind:{skipFront:true}};
+  const cap={big:[{text:'Türkçe',startMs:0,endMs:1500}],cuts:[1200]};
+  const {placeBigWords,seedBehindWord}=require('../subtle-overlay');
+  placeBigWords(cap,style,[{ms:0,bands:Array(24).fill(.94)}],0,2);
+  assert.ok(cap.big[0].front && cap.big[0].close && !style.behind.skipFront);
+  assert.equal(cap.big[0].endMs,1200);
+  const wide={big:[{text:'Türkçe',startMs:0,endMs:1500}]};
+  placeBigWords(wide,{behind:{skipFront:true}},[{ms:0,bands:Array(24).fill(.28)}],0,2);
+  assert.ok(!wide.big[0].front);
+  for(const name of ['cover','outline']){
+    const preset={name,position:{y:66},anim:{lead:14},behind:{skipFront:true}};
+    const skull=(top)=>Array(24).fill(.62).fill(0,0,top);
+    const plan=()=>({big:[{text:'Türkiye',startMs:1100,endMs:1800}],cuts:[1000,1750]});
+    const headroom=plan();
+    placeBigWords(headroom,preset,[{ms:800,bands:skull(0)},{ms:1000,bands:skull(4)},{ms:1200,bands:skull(6)}],0,2);
+    assert.deepEqual(headroom.big[0].masthead,{top:4,bottom:100*4/24+1,shotStartMs:1000});
+    assert.equal(headroom.big[0].endMs,1750);
+    const close=plan();
+    placeBigWords(close,preset,[{ms:1200,bands:skull(1)}],0,2);
+    assert.ok(close.big[0].front && close.big[0].masthead.top===77);
+    const low=plan();
+    placeBigWords(low,{...preset,position:{y:80}},[{ms:1200,bands:skull(1)}],0,2);
+    assert.ok(low.big[0].front && !low.big[0].masthead && preset.behind.skipFront);
+  }
+  checks.push('Cover and Outline preserve headroom across a shot and avoid stacking lowered captions');
+  const frontOnly={video:{durationMs:2000},pages:[{startMs:0,endMs:800,words:[{text:'Türkiye'}]}],big:[{text:'42',startMs:900,endMs:1500,front:true}]};
+  seedBehindWord(frontOnly,{name:'cover',behind:{enabled:true}},{matte:true},0,2);
+  assert.ok(frontOnly.big.some(b=>b.text==='Türkiye'&&!b.front));
+  checks.push('Large words use natural foreground placement for close-ups and stay behind when space allows');
+  const syntheticCut=path.join(out,'synthetic-cut.mp4');
+  ff(['-f','lavfi','-i','color=black:s=320x240:d=1','-f','lavfi','-i','color=white:s=320x240:d=1','-filter_complex','concat=n=2:v=1:a=0','-c:v','libx264',syntheticCut]);
+  const previewStyle=await invoke('caption-style-preview',{id:'subtle-sticker',duration:2,
+    words:[{word:'Merhaba',start:.4,end:.9},{word:'dünya',start:1.1,end:1.6}],source:{localPath:syntheticCut}});
+  assert.ok(previewStyle?.captions?.cuts?.some(t=>Math.abs(t-1000)<80),JSON.stringify(previewStyle));
+  assert.ok(previewStyle.captions.pages.every(p=>!(p.startMs<1000&&p.endMs>1000)));
+  checks.push('Shared Subtle preparation detects real shot cuts and keeps each caption in its shot');
+  const masked = await invoke('download',{...base,localFile:syntheticCut,title:'Subtle mask export',
+    subtitle:{source:'edited',style:'subtle-cover',srt:'1\n00:00:00,000 --> 00:00:02,000\nTürkiye burada.\n'}});
+  assert.ok(masked.ok,masked.error);
+  assert.ok(events.some(([channel,message])=>channel==='log'&&message==='Kişi maskesi hazırlanıyor…'));
+  checks.push('Person matte integrates behind and front layers in real FFmpeg export');
+  const firstFrame = await invoke('caption-first-frame',{localPath:source});
+  assert.match(firstFrame,/^data:image\/jpeg;base64,\/9j/);
+  checks.push('Subtitle library reads a real first frame');
+  const black = path.join(out,'gallery-black.mp4');
+  ff(['-f','lavfi','-i','color=black:s=640x480:d=2','-c:v','libx264',black]);
+  const gallery = await invoke('download',{...base,localFile:black,title:'Galeri testi',subtitle:{source:'edited',style:'subtle-magazine',appearance:{accent:'#fe5342',position:55,case:'upper'},srt:'1\n00:00:00,000 --> 00:00:02,000\n2026 güzel bir yıl.\n'}});
+  assert.ok(gallery.ok,gallery.error);
+  assert.match(path.basename(gallery.files[0]),/\[Magazine\] \[\w{12}\]/);
+  const pixels=spawnSync(ffmpeg,['-ss','1.5','-i',gallery.files[0],'-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],{windowsHide:true});
+  assert.equal(pixels.status,0);
+  let accentPixels=0;
+  for(let i=0;i<pixels.stdout.length;i+=3) {
+    const [r,g,b]=pixels.stdout.subarray(i,i+3);
+    if(r>115 && r>g*1.45 && r>b*1.45)accentPixels++;
+  }
+  assert.ok(accentPixels>20,'Selected accent must be visible on the black source');
+  checks.push('Gallery style and chosen accent render into a real FFmpeg export');
+  const styles = require('../renderer/caption-styles');
+  const styleDir = path.join(out,'catalog-render'); fs.mkdirSync(styleDir,{recursive:true});
+  const timed = [
+    {word:'Kısa',start:0,end:.4,cue:0},{word:'hikâyemiz',start:.4,end:.8,cue:0},
+    {word:'2026',start:.8,end:1.2,cue:0},{word:'yılında',start:1.2,end:2,cue:0}
+  ];
+  for (const id of Object.keys(styles.catalog)) {
+    context.galleryAss(styleDir,timed,id,null,{w:288,h:512},null,'style.ass');
+    const r=spawnSync(ffmpeg,['-v','error','-f','lavfi','-i','color=black:s=288x512:d=2','-vf','subtitles=style.ass:fontsdir=caption-fonts','-ss','1.5','-frames:v','1','-pix_fmt','gray','-f','rawvideo','pipe:1'],{cwd:styleDir,windowsHide:true});
+    assert.equal(r.status,0,id+': '+r.stderr.toString());
+    assert.ok(r.stdout.some(p=>p>60),id+' must render visible text');
+  }
+  checks.push('All 39 caption styles render visible output using bundled fonts');
+  const previewId = 'DzcGTWtLeiA';
+  const previewDir = path.join(userData, 'cache', 'youtube-previews-v1');
+  fs.mkdirSync(previewDir, { recursive: true });
+  const previewFile = path.join(previewDir, `${previewId}.mp4`);
+  fs.copyFileSync(source, previewFile);
+  const localWave = await invoke('waveform', {videoId:previewId, url:require('url').pathToFileURL(previewFile).href,start:0,duration:1});
+  assert.match(localWave, /^data:image\/png;base64,/);
+  checks.push('Prepared YouTube file plays through the waveform FFmpeg input on Windows');
+
   const store = require('../transcript-store');
   const sharedSource = path.join(out, 'shared-source.mp4'); fs.copyFileSync(source, sharedSource);
   const sharedOpts = { videoId: 'shared-qa', localFile: sharedSource, source: 'whisper', model: 'small' };
@@ -208,6 +298,15 @@ async function main() {
     context.fetch=async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{inlineData:{mimeType:mime,data:audio}}]}}]}),{status:200});
     const ttsResult=await context.generateTts('test','Kore',path.join(out,`tts-${format}.mp3`),out);
     assert.ok(ttsResult.ok,ttsResult.error);checks.push(`Gemini TTS ${format} response converts to real MP3`);
+  }
+  if (process.env.TRIMTUBE_MATTE_QA_SOURCE) {
+    for (const style of ['cover','outline','keyword','poster','rise','numeral']) {
+      const result=await invoke('download',{...base,localFile:process.env.TRIMTUBE_MATTE_QA_SOURCE,
+        title:'Yakın plan '+style,trim:{start:'2',end:'4'},
+        subtitle:{source:'edited',style:'subtle-'+style,srt:'1\n00:00:00,000 --> 00:00:02,000\nTürkiye bugün burada. 42 video.\n'}});
+      assert.ok(result.ok,style+': '+result.error);
+      checks.push('Real close-up export: '+style);
+    }
   }
   fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ checks }, null, 2));
   console.log(JSON.stringify({ checks }, null, 2));

@@ -526,7 +526,7 @@ $('quality').addEventListener('change', () => {
     if (infoLoaded) $('brandCard').classList.remove('hidden');
   }
   $('subEnable').disabled = isAudio || !subPick;
-  $('subModels').classList.toggle('hidden', isAudio || !$('subEnable').checked || subPick?.source !== 'whisper');
+  $('subModels').classList.toggle('hidden', isAudio || subPick?.source !== 'whisper');
   $('subHint').classList.toggle('hidden', isAudio || !$('subEnable').checked || subPick?.source !== 'whisper');
   refreshSubAnimHint();
   window.editorRefresh?.();
@@ -563,7 +563,8 @@ $('titleEnable').addEventListener('change', () => {
 
 let subPick = null; // { source, ... } — video için seçilen altyazı kaynağı
 let subAllLangs = { manual: [], auto: [] }; // videonun tüm altyazı varyantları (alternatif deneme için)
-let subStyleValue = 'klasik';
+let subStyleValue = CaptionStyles.defaultId;
+let captionAppearance = CaptionStyles.settings(subStyleValue);
 let subModelValue = 'small'; // Whisper model boyutu (yalnızca source==='whisper')
 
 // Seçilen dilin alternatif varyantları (ör. tr-orig ↔ tr): altyazı indirme
@@ -611,7 +612,7 @@ function updateSubCard(info) {
 // kaynağında kelime zamanlarının tahmini olduğu uyarısını da içerir (Faz 16-A)
 const ANIM_SUB_STYLES = new Set(['vurgulu', 'pop']);
 function refreshSubAnimHint() {
-  const on = $('subEnable').checked && ANIM_SUB_STYLES.has(subStyleValue);
+  const on = $('subEnable').checked && (ANIM_SUB_STYLES.has(subStyleValue) || CaptionStyles.get(subStyleValue));
   $('subAnimHint').classList.toggle('hidden', !on);
 }
 
@@ -619,18 +620,22 @@ $('subEnable').addEventListener('change', () => {
   const on = $('subEnable').checked;
   const whisper = subPick && subPick.source === 'whisper';
   $('subStyles').classList.toggle('hidden', !on);
-  $('subModels').classList.toggle('hidden', !on || !whisper);
+  $('subModels').classList.toggle('hidden', !whisper || $('subEnable').disabled);
   $('subHint').classList.toggle('hidden', !on || !whisper);
   refreshSubAnimHint();
 });
 
+function selectCaptionStyle(id, appearance = null) {
+  if (!Object.hasOwn(CaptionStyles.legacy,id) && !CaptionStyles.get(id)) id = 'klasik';
+  subStyleValue = id;
+  captionAppearance = CaptionStyles.settings(id, appearance);
+  document.querySelectorAll('#subStyles .seg').forEach(button => button.classList.toggle('active', button.dataset.substyle === id));
+  refreshSubAnimHint();
+  window.captionSelectionChanged?.();
+}
+
 for (const btn of document.querySelectorAll('#subStyles .seg')) {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#subStyles .seg').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    subStyleValue = btn.dataset.substyle;
-    refreshSubAnimHint();
-  });
+  btn.addEventListener('click', () => selectCaptionStyle(btn.dataset.substyle));
 }
 
 // Whisper model boyutu (hız/kalite dengesi)
@@ -928,12 +933,14 @@ function populateFromInfo(info) {
 
 async function fetchInfo() {
   const url = $('url').value.trim();
-  if (!url) return;
+  if (!url || $('fetchBtn').disabled) return;
   // Faz 9: saf oynatma listesi bağlantısı (list= var, v= yok) → playlist akışı
   if (isPlaylistUrl(url)) { loadPlaylist(url); return; }
   $('urlError').classList.add('hidden');
   $('fetchBtn').disabled = true;
   $('fetchBtn').textContent = 'Alınıyor…';
+  const started = Date.now();
+  const infoTimer = setInterval(() => { $('fetchBtn').textContent = `Alınıyor… ${Math.floor((Date.now()-started)/1000)} sn`; }, 1000);
   try {
     const info = await window.api.getInfo(url);
     populateFromInfo(info);
@@ -943,6 +950,7 @@ async function fetchInfo() {
     $('urlError').classList.remove('hidden');
     return false;
   } finally {
+    clearInterval(infoTimer);
     $('fetchBtn').disabled = false;
     $('fetchBtn').textContent = 'Bilgi Al';
   }
@@ -1393,6 +1401,7 @@ async function runQueueWorker() {
 
     let result;
     try {
+      job.opts.jobId ||= crypto.randomUUID().replaceAll('-','').slice(0,12);
       result = await window.api.download(job.opts);
     } catch (err) {
       result = { ok: false, error: 'Beklenmeyen hata: ' + (err.message || String(err)) };
@@ -1464,7 +1473,7 @@ function buildProject() {
     trimEnable: $('trimEnable').checked,
     trim: { start: $('startTime').value, end: $('endTime').value },
     track: { enabled: $('trackEnable').checked, mode: trackModeValue, point: trackPoint, motion: $('trackMotion')?.value || 'balanced' },
-    subtitle: { enabled: $('subEnable').checked, style: subStyleValue, model: subModelValue, source: subPick },
+    subtitle: { enabled: $('subEnable').checked, style: subStyleValue, appearance: captionAppearance, model: subModelValue, source: subPick },
     watermark: { enabled: $('wmEnable').checked, file: watermarkFile, position: watermarkPos, size: +$('wmSize')?.value || 9 },
     titleText: { enabled: $('titleEnable').checked, text: $('titleText').value, seconds: +$('titleSeconds')?.value || 3 },
     folder: $('folder').textContent || null,
@@ -1495,8 +1504,7 @@ function applyProjectSettings(p, includeTrim) {
   }
   if (p.subtitle) {
     if (p.subtitle.style) {
-      subStyleValue = p.subtitle.style;
-      document.querySelectorAll('#subStyles .seg').forEach(b => b.classList.toggle('active', b.dataset.substyle === subStyleValue));
+      selectCaptionStyle(p.subtitle.style,p.subtitle.appearance);
     }
     if (p.subtitle.model) {
       subModelValue = p.subtitle.model;

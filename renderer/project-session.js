@@ -47,7 +47,7 @@
     applying = true;
     try {
       if (modalOpen) {
-        subStyleValue = project.subtitle.style;
+        selectCaptionStyle(project.subtitle.style,project.subtitle.appearance);
         document.querySelectorAll('#subStyles .seg').forEach(b => b.classList.toggle('active', b.dataset.substyle === subStyleValue));
         $('reviewStyle').value = subStyleValue;
         window.reviewApplyProject(project.review, true);

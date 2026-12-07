@@ -77,9 +77,9 @@
       : trackPoint ? 'Kişi işaretlendi. Başlangıç değişirse yeniden seç.' : 'İlk görünen en büyük yüz otomatik seçilir.';
     $('preview').classList.toggle('picking-person', picking);
     $('trackPreviewBtn').disabled = !on || !previewUrl || queueRunning;
-    $('subtitleSourceControls').classList.toggle('hidden', unavailable || !$('subEnable').checked);
+    $('subtitleSourceControls').classList.toggle('hidden', unavailable);
     $('subtitleSample').classList.toggle('hidden', unavailable || !$('subEnable').checked);
-    $('subtitleSample').dataset.style = subStyleValue;
+    $('subtitleSample').hidden = true;
     $('titleTiming').classList.toggle('hidden', !$('titleEnable').checked);
     $('titleCount').textContent = `${$('titleText').value.length} / 80 karakter`;
     $('wmSizeLabel').textContent = `%${$('wmSize').value}`;

@@ -9,8 +9,10 @@
   const currentDoc = () => doc && doc.key === textKey() ? doc : null;
   const validFrame = () => savedFrame && savedFrame.key === frameKey() ? savedFrame : null;
   const panel = document.createElement('div'); panel.className = 'review-prepare';
-  panel.innerHTML = `<div class="review-eyebrow">ÖNCE METNİ KONTROL ET</div><p>Altyazıyı oluştur, düzelt ve onayla. Çıktıda onayladığın metin kullanılır.</p><div class="review-actions"><button id="reviewGenerate" class="btn-ghost small">Altyazıyı oluştur</button><button id="reviewOpen" class="btn-ghost small">Metni ve yerleşimi incele</button></div><span id="reviewStatus" role="status"></span>`;
+  panel.innerHTML = `<div class="review-actions"><button id="reviewGenerate" class="btn-primary small">Altyazıyı hazırla</button><button id="reviewOpen" class="btn-ghost small" hidden>Metni düzenle</button></div><span id="reviewStatus" role="status"></span><details id="subtitleAdvanced"><summary>Gelişmiş ayarlar</summary><button id="reviewRegenerate" class="btn-ghost small" hidden>Metni yeniden oluştur</button></details>`;
   $('subCard').append(panel);
+  const advanced = $('subtitleAdvanced');
+  advanced.append($('subtitleSourceControls'), $('subModels'), $('subHint'), $('subAnimHint'));
   const modal = $('trackPreviewModal'); modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Kadraj ve altyazı kontrol masası');
   modal.querySelector('.modal-title').textContent = 'Kadraj ve altyazı · kontrol masası';
   modal.querySelector('.tp-foot-hint').textContent = 'Platform maskeleri yaklaşık rehberdir; çıktıya eklenmez.';
@@ -40,10 +42,16 @@
   modal.querySelector('.tp-canvas-wrap').append(caption);
   const status = message => { $('reviewStatus').textContent = message; };
   function refresh() {
-    panel.classList.toggle('hidden', !$('subEnable').checked);
-    $('reviewGenerate').textContent = busy ? 'Oluşturmayı iptal et' : currentDoc() ? 'Yeniden oluştur' : 'Altyazıyı oluştur';
-    $('reviewOpen').disabled = busy || !infoLoaded;
-    if (!busy) status(currentDoc() ? (doc.approved ? 'Metin onaylandı · dışa aktarmaya hazır' : (doc.cachedHit ? 'Ortak transkriptten hazır · düzelt ve onayla' : 'Metin hazır · düzelt ve onayla')) : 'Bu kaynak ve kesit için henüz onaylanmış metin yok.');
+    const existing = currentDoc();
+    const enabled = $('subEnable').checked;
+    $('reviewGenerate').hidden = !!existing && enabled && !busy;
+    $('reviewGenerate').disabled = !infoLoaded || $('subEnable').disabled;
+    $('reviewGenerate').textContent = busy ? 'Oluşturmayı iptal et' : existing ? 'Altyazıyı geri aç' : 'Altyazıyı hazırla';
+    $('reviewOpen').hidden = !existing || !enabled || busy;
+    $('reviewOpen').disabled = !infoLoaded;
+    $('reviewRegenerate').hidden = !existing || !enabled || busy;
+    if (!busy) status(existing && enabled ? (doc.approved ? 'Altyazı onaylandı' : 'Metin hazır. Düzeltip onayla.') : '');
+
   }
   const error = message => { $('reviewSaveStatus').textContent = message; status(message); };
   function readCues() {
@@ -119,11 +127,18 @@
     });
   }
   window.api.onSubtitleReviewProgress(p => { if (busy) status(p.message || `Konuşma metne çevriliyor · %${Math.round(p.pct || 0)}`); });
-  $('reviewGenerate').onclick = async () => {
+  async function prepare(regenerate = false) {
     if (busy) { generation++; await window.api.cancelSubtitleReview(); status('İptal ediliyor…'); return; }
     if (queueRunning || tp.generating) { status('Devam eden işlemin tamamlanmasını bekle.'); return; }
-    if (!infoLoaded) return;
-    if (currentDoc() && !confirm('Mevcut altyazı düzeltmelerinin yerine yeniden oluşturulan metin gelsin mi?')) return;
+    if (!infoLoaded || $('subEnable').disabled) return;
+    if (!regenerate && currentDoc()) {
+      $('subEnable').checked = true;
+      $('subEnable').dispatchEvent(new Event('change'));
+      return computeTrackPreview();
+    }
+    if (regenerate && currentDoc() && !confirm('Mevcut altyazı düzeltmelerinin yerine yeniden oluşturulan metin gelsin mi?')) return;
+    $('subEnable').checked = true;
+    $('subEnable').dispatchEvent(new Event('change'));
     const key = textKey(), token = ++generation; busy = true; refresh(); status('Altyazı hazırlanıyor. İlk kullanımda Whisper modeli indirilebilir…');
     try {
       const result = await window.api.subtitleReview({ ...subPick, model: subModelValue, videoId: currentVideoId, localFile: currentLocalFile, url: $('url').value.trim(), previewUrl, ...currentRange() });
@@ -133,8 +148,10 @@
       doc = { key, cues: ReviewData.parse(result.srt, currentRange().duration), words: result.words || [], cachedHit: !!result.cachedHit, approved: false };
       busy = false; refresh(); await computeTrackPreview();
     } catch (err) { status(err.message); }
-    finally { busy = false; $('reviewGenerate').textContent = currentDoc() ? 'Yeniden oluştur' : 'Altyazıyı oluştur'; $('reviewOpen').disabled = !infoLoaded; }
-  };
+    finally { busy = false; const message = $('reviewStatus').textContent; refresh(); if (!currentDoc()) status(message); }
+  }
+  $('reviewGenerate').onclick = () => prepare();
+  $('reviewRegenerate').onclick = () => prepare(true);
   $('reviewOpen').onclick = () => { if (!queueRunning && !busy) computeTrackPreview(); };
   $('reviewSeek').oninput = e => { $('tpVideo').currentTime = +e.target.value; };
   for (const [id, delta] of [['reviewBack', -1 / 30], ['reviewNext', 1 / 30]]) $(id).onclick = () => { const v = $('tpVideo'); v.pause(); v.currentTime = Math.max(0, Math.min(currentRange().duration, v.currentTime + delta)); };
@@ -182,32 +199,70 @@
     modal.style.setProperty('--source-aspect', $('tpSourceBox').style.aspectRatio || '1.77778');
     renderCues(); selectReviewTab(!!currentDoc()); $('tpModalClose').focus();
   };
-  window.reviewClosed = () => { if (draftPath && openingKey === frameKey()) stagedFrame = { key: openingKey, path: copy(draftPath) }; draftPath = null; restoreFocus?.focus(); refresh(); };
+  window.reviewClosed = () => { clearNativeReview(); if (draftPath && openingKey === frameKey()) stagedFrame = { key: openingKey, path: copy(draftPath) }; draftPath = null; restoreFocus?.focus(); refresh(); };
+  const nativeLayer=document.createElement('div');
+  nativeLayer.className='review-native-layer';
+  caption.after(nativeLayer);
+  let nativePlayer=null,nativeKey='',nativeToken=0;
+  function clearNativeReview() {
+    nativeToken++;nativeKey='';nativePlayer?.dispose();nativePlayer=null;nativeLayer.replaceChildren();
+  }
+  function refreshNativeReview(d) {
+    if (!d || !CaptionStyles.get(subStyleValue) || !window.SubtleEngine || modal.classList.contains('hidden')) {
+      if(nativeKey)clearNativeReview();
+      return;
+    }
+    const key=JSON.stringify([d.cues,subStyleValue,captionAppearance,window.publishingProject?.().layouts?.vertical]);
+    if(key===nativeKey)return;
+    clearNativeReview();nativeKey=key;const token=nativeToken;
+    const host=document.createElement('div');host.className='cg-native-canvas';
+    window.api.captionStylePreview({id:subStyleValue,appearance:captionAppearance,
+      words:ReviewData.alignedWords(d.cues,d.words),duration:currentRange().duration,start:currentRange().start,
+      layout:window.publishingProject?.().layouts?.vertical,
+      source:{localPath:currentLocalFile,url:previewUrl,videoId:currentVideoId}
+    }).then(async data=>{
+      if(!data||token!==nativeToken)return;
+      const player=await window.SubtleEngine.mount(host,data.captions,data.style);
+      if(token!==nativeToken){player.dispose();return;}
+      nativePlayer=player;nativeLayer.replaceChildren(host);
+      window.reviewDraw($('tpVideo').currentTime);
+    }).catch(()=>{});
+  }
+  let nativeAppearance;
   let animationCache = { cues: null, style: null, events: [] };
   const stylePicker = document.createElement('label'); stylePicker.className = 'review-style-picker'; stylePicker.textContent = 'Altyazı stili ';
   const styleSelect = document.createElement('select'); styleSelect.id = 'reviewStyle'; styleSelect.setAttribute('aria-label', 'Altyazı stili');
-  for (const button of document.querySelectorAll('#subStyles [data-substyle]')) {
-    const option = document.createElement('option'); option.value = button.dataset.substyle; option.textContent = button.textContent; styleSelect.append(option);
-  }
+  for (const [id, style] of Object.entries(CaptionStyles.catalog)) styleSelect.add(new Option(style.label,id));
   stylePicker.append(styleSelect); controls.querySelector('.review-tabs').after(stylePicker);
-  styleSelect.onchange = () => { const button = [...document.querySelectorAll('#subStyles [data-substyle]')].find(b => b.dataset.substyle === styleSelect.value); button?.click(); };
+  styleSelect.onchange = () => selectCaptionStyle(styleSelect.value);
   controls.querySelector('.review-note').textContent = 'Whisper kelime zamanları korunur. Yeni veya eşleşmeyen sözcüklerin süreleri tahmin edilir.';
   window.reviewDraw = t => {
     const v = $('tpVideo'); $('reviewSeek').value = t; $('reviewTime').textContent = `${t.toFixed(2)} / ${currentRange().duration.toFixed(2)} sn`;
     $('tpPlayBtn').textContent = v.paused ? 'Oynat' : 'Duraklat';
     if (document.activeElement !== $('reviewPan')) $('reviewPan').value = (window.reviewFrameX(t) || 0) / Math.max(.001, 1 - tp.cropW) * 100;
     const d = currentDoc();
-    const animated = ['vurgulu', 'pop'].includes(subStyleValue);
+    const galleryStyle = CaptionStyles.get(subStyleValue);
+    if ((!nativeKey && d && galleryStyle) || animationCache.cues !== d?.cues || animationCache.style !== subStyleValue || nativeAppearance !== captionAppearance) { refreshNativeReview(d); nativeAppearance=captionAppearance; }
+    const animated = !!galleryStyle || ['vurgulu', 'pop'].includes(subStyleValue);
     if (animationCache.cues !== d?.cues || animationCache.style !== subStyleValue) {
       const words = d ? ReviewData.alignedWords(d.cues,d.words) : [];
-      animationCache = { cues: d?.cues, style: subStyleValue, events: animated && d ? ReviewData.animationEvents(words, subStyleValue) : [] };
+      animationCache = { cues: d?.cues, style: subStyleValue, events: animated && d ? CaptionStyles.events(ReviewData,words,subStyleValue) : [] };
       const measured = words.filter(w=>!w.estimated).length;
       controls.querySelector('.review-note').textContent = words.length ? `${measured}/${words.length} kelimenin konuşma zamanı korunuyor; ${words.length-measured} kelime tahmini. Gerçek çıktı için prova oluşturabilirsin.` : 'Kelime zamanları metin oluşturulduğunda gösterilir.';
     }
     const cue = $('subEnable').checked && (animated ? animationCache.events : d?.cues)?.find(c => c.start <= t && c.end > t);
+    const legacyOption = styleSelect.querySelector('[data-old-style]');
+    if (CaptionStyles.get(subStyleValue)) legacyOption?.remove();
+    else if (legacyOption?.value !== subStyleValue) {
+      legacyOption?.remove();
+      const option = new Option('Kayıtlı görünüm',subStyleValue);
+      option.dataset.oldStyle = ''; option.disabled = true; styleSelect.add(option);
+    }
     styleSelect.value = subStyleValue;
     caption.replaceChildren(); caption.hidden = !cue;
-    if (cue && animated) {
+    if (galleryStyle) {
+      window.drawGalleryCaption?.(caption, subStyleValue, captionAppearance, cue, t);
+    } else if (cue && animated) {
       cue.words.forEach((word, index) => {
         if (index) caption.append(document.createTextNode(' '));
         const span = document.createElement('span'); span.textContent = word;
@@ -222,9 +277,24 @@
     caption.style.fontSize = `${h * (subStyleValue === 'dolgun' ? 17 / 288 : subStyleValue === 'pop' ? .058 : subStyleValue === 'vurgulu' ? .042 : 13 / 288)}px`;
     caption.style.setProperty('--caption-outline', `${h * (animated ? .004 : subStyleValue === 'dolgun' ? 2.8 / 288 : 1.5 / 288)}px`);
     caption.dataset.style = subStyleValue;
+    if (galleryStyle) {
+      const appearance = CaptionStyles.settings(subStyleValue,captionAppearance);
+      caption.style.top = appearance.position + '%';
+      caption.style.bottom = 'auto';
+      caption.style.fontSize = h * galleryStyle.size * appearance.scale / 100 + 'px';
+      caption.style.transform = `translateY(-50%) scale(${CaptionStyles.scaleAt(galleryStyle,t-(cue?.start ?? t))})`;
+    } else caption.style.top = '';
+    if(nativePlayer && $('subEnable').checked) {
+      const host=nativeLayer.firstElementChild;
+      host.style.transform=`scale(${nativeLayer.clientWidth/360},${nativeLayer.clientHeight/640})`;
+      nativePlayer.seek(t);
+      caption.style.visibility='hidden';
+      nativeLayer.hidden=false;
+    } else {caption.style.visibility='';nativeLayer.hidden=true;}
     let overlap = false;
     if (cue && safeZonePlatform !== 'off') {
-      const r = caption.getBoundingClientRect();
+      const drawing=nativePlayer && nativeLayer.querySelector('svg');
+      const r = drawing && drawing.getBBox().width ? (()=>{const bounds=drawing.getBBox();const rect=nativeLayer.getBoundingClientRect();const x=rect.width/360,y=rect.height/640;return {left:rect.left+bounds.x*x,right:rect.left+(bounds.x+bounds.width)*x,top:rect.top+bounds.y*y,bottom:rect.top+(bounds.y+bounds.height)*y};})() : caption.getBoundingClientRect();
       overlap = [...$('tpSafeZone').children].some(el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; });
     }
     $('reviewSafety').textContent = !cue ? 'Bu anda altyazı yok.' : safeZonePlatform === 'off' ? 'Güvenli alan kontrolü için TikTok, Shorts veya Reels seç.' : overlap ? 'Bu altyazı platform arayüzüyle çakışabilir. Konumunu veya metin uzunluğunu düzenle.' : 'Bu altyazı, seçili rehberin kapalı bölgelerine taşmıyor.';
@@ -258,7 +328,7 @@
     if (opts.subtitle) {
       const d = currentDoc();
       if (!d?.approved) return 'Altyazı sekmesinden metni oluşturun, kontrol edin ve “Uygula ve onayla” düğmesine basın.';
-      try { const cues=ReviewData.parse(ReviewData.serialize(d.cues), currentRange().duration); opts.subtitle = { source: 'edited', style: subStyleValue, srt: ReviewData.serialize(cues), words: ReviewData.alignedWords(cues,d.words), bottom, side }; }
+      try { const cues=ReviewData.parse(ReviewData.serialize(d.cues), currentRange().duration); opts.subtitle = { source: 'edited', style: subStyleValue, appearance: captionAppearance, srt: ReviewData.serialize(cues), words: ReviewData.alignedWords(cues,d.words), bottom, side }; }
       catch (err) { return err.message; }
     }
     if (validFrame() && opts.formats.includes('vertical')) opts.framingPath = copy(savedFrame.path);

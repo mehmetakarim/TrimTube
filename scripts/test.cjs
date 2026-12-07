@@ -15,7 +15,7 @@ function report(relative,minimum,action) {
  console.log(`Verified ${relative}: ${data.checks.length} checks`);
 }
 try {
- for(const name of ['check-secure-settings','check-transcripts','check-timeline','check-review','check-providers','check-voice-video']) run(process.execPath,[`scripts/${name}.cjs`]);
+ for(const name of ['check-youtube-preview','check-secure-settings','check-transcripts','check-timeline','check-review','check-providers','check-voice-video']) run(process.execPath,[`scripts/${name}.cjs`]);
  if(process.argv.includes('--integration')) {
   const venv=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
   run(fs.existsSync(venv)?venv:process.platform==='win32'?'python':'python3',['scripts/check_tracker.py']);

@@ -11,7 +11,8 @@
       layouts: Object.fromEntries(['vertical','square','original'].filter(k => Number.isFinite(p.layouts?.[k]?.bottom) && Number.isFinite(p.layouts?.[k]?.side)).map(k => [k, {bottom:bounded(p.layouts[k].bottom,5,45,24),side:bounded(p.layouts[k].side,3,30,18)}])),
       quality: ['best','1080','720'].includes(p.quality) ? p.quality : 'best',
       formats: (Array.isArray(p.formats) ? p.formats : []).filter(f => ['original','vertical','square','gif'].includes(f)),
-      style: ['klasik','dolgun','kutulu','vurgulu','pop'].includes(p.style) ? p.style : 'klasik',
+      appearance: CaptionStyles.settings(p.style,p.appearance),
+      style: CaptionStyles.get(p.style) || ['klasik','dolgun','kutulu','vurgulu','pop'].includes(p.style) ? p.style : 'klasik',
       bottom: bounded(p.bottom,5,45,24), side: bounded(p.side,3,30,18),
       watermark: { enabled: !!p.watermark?.enabled, file: typeof p.watermark?.file === 'string' ? p.watermark.file : null, position: ['sag-ust','sol-ust','sag-alt','sol-alt'].includes(p.watermark?.position) ? p.watermark.position : 'sag-ust', size: bounded(p.watermark?.size,4,20,9) },
       seconds: [3,5,10].includes(+p.seconds) ? +p.seconds : 3
@@ -38,7 +39,7 @@
     if (profiles.some(p => p.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))) { status('Bu ad zaten var. Yeni bir ad kullan.'); return; }
     if (profiles.length >= 20) { status('En fazla 20 profil saklanabilir. Kullanmadığın bir profili sil.'); return; }
     const p = buildProject(), id = crypto.randomUUID();
-    const settings = visual({ layouts:p.publishing?.layouts, quality:p.quality, formats:p.formats, style:p.subtitle.style, bottom:p.review?.bottom, side:p.review?.side, watermark:p.watermark, seconds:p.titleText.seconds });
+    const settings = visual({ layouts:p.publishing?.layouts, quality:p.quality, formats:p.formats, style:p.subtitle.style, appearance:p.subtitle.appearance, bottom:p.review?.bottom, side:p.review?.side, watermark:p.watermark, seconds:p.titleText.seconds });
     if (await persist([...profiles, { id, name, settings }], id)) $('publishProfileName').value = '';
   };
   $('publishProfileDelete').onclick = async () => {
@@ -52,7 +53,7 @@
     window.sessionCheckpoint?.();
     $('quality').value = p.quality; $('quality').dispatchEvent(new Event('change'));
     selectedFormats.clear(); (p.formats.length ? p.formats : ['original']).forEach(f => selectedFormats.add(f)); refreshFormatButtons();
-    document.querySelector(`#subStyles [data-substyle="${p.style}"]`)?.click();
+    selectCaptionStyle(p.style,p.appearance);
     watermarkFile = p.watermark.file; watermarkPos = p.watermark.position;
     $('wmFile').textContent = watermarkFile ? watermarkFile.split(/[\\/]/).pop() : 'Logo seçilmedi';
     document.querySelectorAll('#wmPos .wm-pos').forEach(b => b.classList.toggle('active',b.dataset.pos === watermarkPos));

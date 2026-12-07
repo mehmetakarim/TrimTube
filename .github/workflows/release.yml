@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - run: npm ci
@@ -118,6 +118,7 @@ jobs:
           fi
           echo "$out" | head -3
           echo "✓ tracker ikilisi çalışıyor"
+          PYTHONIOENCODING=utf-8 "$BIN" --caption-group --help
 
       - run: npx electron-builder ${{ matrix.args }} --publish always
         env:

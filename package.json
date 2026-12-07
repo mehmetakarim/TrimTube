@@ -1,7 +1,7 @@
 {
   "name": "trimtube",
   "productName": "TrimTube",
-  "version": "1.25.1",
+  "version": "1.26.0",
   "description": "YouTube video indirme ve kesme aracı (yt-dlp + ffmpeg)",
   "main": "main.js",
   "author": {
@@ -40,7 +40,9 @@
     "protocols": [
       {
         "name": "TrimTube",
-        "schemes": ["trimtube"]
+        "schemes": [
+          "trimtube"
+        ]
       }
     ],
     "publish": {
@@ -57,7 +59,9 @@
       "!resources/**",
       "!dist/**",
       "!build/**",
-      "!*.onnx",
+      "!face_detection_yunet_2023mar.onnx",
+      "!face_recognition_sface_2021dec.onnx",
+      "!**/__pycache__/**",
       "!tracker.spec",
       "!*.md",
       "!*.bat",
@@ -75,10 +79,18 @@
     },
     "win": {
       "icon": "assets/icon.ico",
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "extraResources": [
-        { "from": "resources/bin/win", "to": "bin" },
-        { "from": "resources/ema", "to": "ema" }
+        {
+          "from": "resources/bin/win",
+          "to": "bin"
+        },
+        {
+          "from": "resources/ema",
+          "to": "ema"
+        }
       ]
     },
     "nsis": {
@@ -87,20 +99,37 @@
     },
     "mac": {
       "icon": "assets/icon.png",
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "category": "public.app-category.video",
       "extraResources": [
-        { "from": "resources/bin/mac", "to": "bin" },
-        { "from": "resources/ema", "to": "ema" }
+        {
+          "from": "resources/bin/mac",
+          "to": "bin"
+        },
+        {
+          "from": "resources/ema",
+          "to": "ema"
+        }
       ]
     },
     "linux": {
       "icon": "assets/icon.png",
-      "target": ["deb"],
+      "target": [
+        "deb"
+      ],
       "category": "AudioVideo",
       "extraResources": [
-        { "from": "resources/bin/linux", "to": "bin" },
-        { "from": "resources/ema", "to": "ema" }
+        {
+          "from": "resources/bin/linux",
+          "to": "bin"
+        },
+        {
+          "from": "resources/ema",
+          "to": "ema"
+        }
       ]
     }
   }

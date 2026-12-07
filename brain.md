@@ -883,3 +883,7 @@ Kişi takibi artık kullanıcının Python kurmasını gerektirmiyor. `tracker.p
 
 - Yayın: v1.11.0 (kullanıcı onayı + CI mac/Linux build başarısı bekleniyor).
 - **Yol haritasının ana planı (Faz 1–10) bitti.** Geriye bilinçli kapsam-dışı fikirler kaldı (diğer platform kaynakları, sosyal paylaşım) + istenirse Whisper'ı da dondurma (pratik değil).
+
+## Kullanıcı test tercihi — 7 Aralık 2026
+
+Arayüz değişikliklerini doğruladıktan sonra kullanıcı istemeden güncel geliştirme sürümünü görünür ve yanıt verir durumda aç. Kurulu uygulamadan ayrı test profili kullan, mevcut taslaklara dokunma. Son mesajda hangi ekrandan test edileceğini belirt.

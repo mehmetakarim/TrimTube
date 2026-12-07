@@ -316,3 +316,32 @@ Windows/Linux/macOS'ta, medya/arayüz entegrasyonunu Windows'ta çalıştırır.
 JSON raporları ve test ekran görüntüleri 7 gün saklanır. Release aynı kontrolleri
 geçmeden kurulum paketlerini hazırlamaz. Arayüz testindeki sandbox/GPU bayrakları
 yalnız test süreçlerine aittir; üretim uygulamasını değiştirmez.
+
+
+### Altyazı galerisi
+
+**Video Kes → Altyazı → Altyazı ekle → Altyazı galerisi** yoluyla stilleri seçili kaynak aralığında dene.
+**Altyazı stil kütüphanesi** tüm stilleri aynı ilk karede karşılaştırır. Henüz altyazı
+oluşturulmadıysa örnek metin gösterilir. Çıktı için kendi altyazını oluşturup onayla.
+Stil ve görünüm ayarları projede ve marka profilinde saklanır.
+
+Subtle stillerinin dışa aktarımı ve galerinin klip önizlemesi Subtle'ın özgün
+SVG sayfa ve stil bileşenlerini kullanır. HyperFrames şeffaf altyazı katmanını
+üretir, FFmpeg onu kadrajlı videoyla birleştirir. Kurulum paketi sayfa gruplama
+ve maskeleme yardımcılarını içerir. İlk kullanımda HyperFrames tarayıcı bileşeni gerekebilir. 5 sn
+çıktı provası aynı çizim yolunu kullanır. Kütüphane kartları ilk kareye
+özgün SVG çizimini ekler. Canlı önizleme açılamazsa yaklaşık görünüm etiketlenir.
+
+Sert sahne kesimleri ve kurgu birleşimleri altyazı sayfalarını sınırlar.
+Kişi arkası stilleri çıktı/provada yerel PP-HumanSeg maskesiyle birleşir.
+Kaynaktan çalıştırırken maskeleme için OpenCV kurulur. Hızlı önizlemeler maskeyi hesaplamaz.
+Maske kişiler arasında kimlik seçmez; birden fazla kişiyi kapsayabilir.
+Otomatik renk ölçümü ve yüz/ellerden kaçan yerleşim bu kapsama dahil değildir.
+
+[Subtle](https://github.com/0xpratzyy/subtle) stilleri TrimTube'un FFmpeg/ASS
+çıktı hattına entegre edilmiştir. Font dosyaları OFL lisanslarıyla paketlenir.
+Lisans: [SUBTLE-LICENSE.txt](SUBTLE-LICENSE.txt).
+
+Kişi arkası stillerinde kadrajın siluet doluluğu ölçülür. Yeterli boşluk
+yoksa büyük sözcük okunabilir ön konuma taşınır. Kuyruk dosya adlarına altyazı
+stili ve iş kimliği eklenir; var olan dosya çakışmada sayı ekiyle korunur.

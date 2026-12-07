@@ -15,6 +15,7 @@
 import argparse
 import math
 import os
+import runpy
 import sys
 
 import cv2
@@ -622,4 +623,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    caption_tools = {
+        "--caption-group": ("group", "group.py"),
+        "--caption-matte": ("matte", "matte.py"),
+    }
+    tool = caption_tools.get(sys.argv[1]) if len(sys.argv) > 1 and getattr(sys, "frozen", False) else None
+    if tool:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+        del sys.argv[1]
+        runpy.run_path(os.path.join(DIR, "subtle", *tool), run_name="__main__")
+    else:
+        main()

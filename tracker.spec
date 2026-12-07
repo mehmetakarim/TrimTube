@@ -17,6 +17,8 @@ a = Analysis(
     datas=[
         ('face_detection_yunet_2023mar.onnx', '.'),
         ('face_recognition_sface_2021dec.onnx', '.'),
+        ('renderer/subtle-engine/group/*.py', 'subtle/group'),
+        ('renderer/subtle-engine/matte/matte.py', 'subtle/matte'),
     ],
     hiddenimports=[],
     hookspath=[],

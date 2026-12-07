@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="connections.css">
   <link rel="stylesheet" href="timeline.css">
   <link rel="stylesheet" href="voice-video.css">
+  <link rel="stylesheet" href="caption-fonts.css">
+  <link rel="stylesheet" href="caption-gallery.css">
+  <link rel="stylesheet" href="polish.css">
 </head>
 <body>
   <main class="app">
@@ -1069,17 +1072,8 @@
           </div>
           <div id="subtitleSourceControls" class="tool-controls hidden"><label class="label" for="subtitleSource">Altyazı kaynağı</label><div class="select-wrap"><select id="subtitleSource"></select></div></div>
           <div id="subtitleSample" class="subtitle-sample hidden"><small>Stil örneği · gerçek transkript değil</small><span>Hikâyenin <b>başladığı</b> an.</span></div>
-          <div id="subStyles" class="segmented sub-styles hidden">
-            <button class="seg active" data-substyle="klasik">Klasik</button>
-            <button class="seg" data-substyle="kutulu">Kutulu</button>
-            <button class="seg" data-substyle="dolgun">Dolgun</button>
-            <button class="seg" data-substyle="vurgulu">Vurgulu</button>
-            <button class="seg" data-substyle="pop">Pop</button>
-          </div>
-          <!-- Faz 16-A: animasyonlu stil + YouTube kaynağında kelime zamanı tahminidir -->
-          <div id="subAnimHint" class="track-hint hidden">
-            <b>Vurgulu/Pop</b>: konuşulan kelime canlı vurgulanır. YouTube altyazısında kelime zamanları tahminidir; en isabetli eşleme Whisper (otomatik oluşturma) kaynağındadır.
-          </div>
+          <div id="subStyles" hidden></div>
+          <div id="subAnimHint" class="track-hint hidden">YouTube altyazısında kelime zamanları tahmini olabilir. Whisper konuşma zamanlarını ölçer.</div>
           <!-- Yalnızca Whisper (otomatik oluşturma) kaynağında görünür -->
           <div id="subModels" class="segmented sub-styles hidden">
             <button class="seg" data-submodel="base">Hızlı</button>
@@ -1185,6 +1179,7 @@
 
     </div><!-- /.app-main -->
   </main>
+  <script src="caption-styles.js"></script>
   <script src="app.js"></script>
   <script src="studio.js"></script>
   <script src="editor-tools.js"></script>
@@ -1202,5 +1197,8 @@
   <script src="voice-themes.js"></script>
   <script src="voice-theme-library.js"></script>
   <script src="voice-video.js"></script>
+  <script src="youtube-preview.js"></script>
+  <script src="subtle-engine/player.js"></script>
+  <script src="caption-gallery.js"></script>
 </body>
 </html>

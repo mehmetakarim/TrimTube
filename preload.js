@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  prepareYoutubePreview: request => ipcRenderer.invoke('youtube-preview', request),
+  cancelYoutubePreview: () => ipcRenderer.invoke('youtube-preview-cancel'),
+  captionStylePreview: request => ipcRenderer.invoke('caption-style-preview',request),
+  captionFirstFrame: request => ipcRenderer.invoke('caption-first-frame',request),
   getInfo: (url) => ipcRenderer.invoke('get-info', url),
   getPlaylist: (url) => ipcRenderer.invoke('get-playlist', url),
   download: (opts) => ipcRenderer.invoke('download', opts),

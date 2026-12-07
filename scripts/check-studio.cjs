@@ -67,6 +67,8 @@ for (const [, channel] of fs.readFileSync(path.join(root, 'preload.js'), 'utf8')
     if (channel === 'subtitle-review') { await new Promise(resolve => setTimeout(resolve, 100)); return { srt: '1\n00:00:00,000 --> 00:00:02,000\nDeneme altyazısı\n\n2\n00:00:03,000 --> 00:00:05,000\nİkinci satır\n',words:[{word:'Deneme',start:.2,end:.8},{word:'altyazısı',start:1.1,end:1.8},{word:'İkinci',start:3.2,end:3.8},{word:'satır',start:4.1,end:4.8}] }; }
     if (channel === 'output-proof') {await new Promise(resolve=>setTimeout(resolve,150));return {id:'qa-proof',url:pathToFileURL(proofSource).href,duration:5};}
     if (channel === 'download') return data.title === 'qa-retry' && retryCount++ === 0 ? { ok: false, error: 'Geçici test hatası' } : { ok: true };
+    if (channel === 'caption-first-frame') return strip;
+    if (channel === 'youtube-preview') { await new Promise(resolve=>setTimeout(resolve,120)); return {url:pathToFileURL(source).href}; }
     if (channel === 'local-info') return { id: 'qa', title: 'Yerel test', duration: 90, size: 2048000, width: 640, height: 360, localFile: source, previewUrl: pathToFileURL(source).href };
     if (channel === 'track-preview') {
       await new Promise(resolve => setTimeout(resolve, 180));
@@ -166,9 +168,11 @@ app.whenReady().then(async () => {
   await screenshot('tracking-preview');
   await run(`closeTrackModal(); $('toolTab-subtitle').click(); subAllLangs={manual:['en'],auto:['tr','en']}; subPick=pickSubtitle({autoLangs:['en','tr']}); window.editorSubtitleSources(); $('subEnable').click()`);
   await check('Turkish automatic subtitle gets preferred', `subPick.lang==='tr' && $('subtitleSource').value==='auto:tr'`);
-  await run(`$('subtitleSource').value='whisper'; $('subtitleSource').dispatchEvent(new Event('change')); document.querySelector('[data-substyle="vurgulu"]').click(); $('trackMotion').value='calm'`);
-  await check('Subtitle source and animated sample update together', `buildOpts().error.includes('Altyazı') && subPick.source==='whisper' && $('subtitleSample').dataset.style==='vurgulu' && !$('subModels').classList.contains('hidden')`);
+  await run(`$('subtitleSource').value='whisper'; $('subtitleSource').dispatchEvent(new Event('change')); selectCaptionStyle('vurgulu'); $('trackMotion').value='calm'`);
+  await check('Subtitle source and animated sample update together', `buildOpts().error.includes('Altyazı') && subPick.source==='whisper' && $('subtitleSample').hidden && !$('subModels').classList.contains('hidden')`);
   await screenshot('tools-subtitles');
+  await run(`$('subEnable').checked=false; $('subEnable').dispatchEvent(new Event('change'))`);
+  await check('One-click subtitle preparation is offered with the switch off', `!$('reviewGenerate').hidden && !$('reviewGenerate').disabled && !$('subtitleAdvanced').open`);
   await run(`$('reviewGenerate').click(); $('reviewGenerate').click()`); await delay(180);
   await check('Cancelled transcription cannot publish a late result', `!tp.open && !window.reviewProject().doc && buildOpts().error.includes('Altyazı')`);
   await run(`$('reviewGenerate').click()`);
@@ -224,7 +228,7 @@ app.whenReady().then(async () => {
   await check('Highlight follows shared word timing while scrubbing', `$('reviewCaption').querySelector('.review-word-active')?.textContent==='Türkçe'`);
   await screenshot('review-highlight');
   for (const style of ['klasik','kutulu','dolgun','pop','vurgulu']) {
-    await run(`$('reviewStyle').value='${style}'; $('reviewStyle').dispatchEvent(new Event('change')); $('tpVideo').currentTime=.2`); await delay(80);
+    await run(`selectCaptionStyle('${style}'); $('tpVideo').currentTime=.2`); await delay(80);
     await check(`Review style ${style} updates preview and export`, `subStyleValue==='${style}' && $('reviewCaption').dataset.style==='${style}' && buildOpts().opts.subtitle.style==='${style}'`);
     if (style==='pop') { await check('Pop preview displays a single animated word', `$('reviewCaption').children.length===1 && $('reviewCaption').textContent==='Düzeltilmiş' && $('reviewCaption').style.transform.startsWith('scale(')`); await screenshot('review-pop'); }
     if (style==='kutulu') await check('Boxed preview has a background', `getComputedStyle($('reviewCaption')).backgroundColor!=='rgba(0, 0, 0, 0)'`);
@@ -446,6 +450,41 @@ app.whenReady().then(async () => {
 
   await win.loadFile(path.join(root,'renderer/index.html')); await delay(500); await run(`switchView('voice')`); await delay(200);
   await check('Narrated video script draft survives a renderer restart', `$('vvScenes').children.length===2 && $('vvTitle').value==='Test anlatımı' && document.querySelector('#vvScenes .vv-narration').value.includes('Ek cümle')`);
+  await run(`switchView('cutter'); populateFromInfo({id:'DzcGTWtLeiA',youtube:true,title:'Ayrı ses/video',duration:90,previewUrl:null}); $('url').value='https://www.youtube.com/watch?v=DzcGTWtLeiA'`);
+  await check('Separate streams offer a local preview preparation action', `!$('youtubePreviewBar').hidden && $('preview').classList.contains('hidden')`);
+  await run(`$('youtubePreviewPrepare').click()`); await delay(250);
+  await check('Prepared local preview enables the actual player', `$('youtubePreviewBar').hidden && !$('preview').classList.contains('hidden') && previewUrl.startsWith('file:')`);
+  await run(`populateFromInfo({id:'DzcGTWtLeiA',youtube:true,title:'Ayrı ses/video',duration:90,previewUrl:null}); $('youtubePreviewPrepare').click(); populateFromInfo({id:'new-source',title:'Başka kaynak',duration:90,previewUrl:null})`); await delay(250);
+  await check('Late preview result cannot replace a different source', `currentVideoId==='new-source' && previewUrl===null`);
+  await run(`populateFromInfo(JSON.parse(${JSON.stringify(JSON.stringify({id:'gallery',title:'Galeri testi',duration:90,previewUrl:pathToFileURL(source).href,localFile:source}))})); $('subEnable').checked=false; $('subEnable').dispatchEvent(new Event('change')); `);
+  await check('Gallery is hidden while subtitles are off', `$('captionGalleryOpen').hidden`);
+  await run(`$('subEnable').checked=true; $('subEnable').dispatchEvent(new Event('change')); $('captionGalleryOpen').click()`); await delay(250);
+  await check('Gallery opens on the loaded clip', `$('captionGallery').open && $('cgVideo').readyState>=1`);
+  await run(`$('cgNext').click()`);
+  await check('Gallery loads the original bundled preset font', `(async()=>{const family=CaptionStyles.get($('cgCaption').dataset.style).typeface.css; const faces=await document.fonts.load('16px "'+family+'"','Hikâye');return getComputedStyle($('cgCaption')).fontFamily.includes(family) && faces.some(face=>face.status==='loaded');})()`);
+  await screenshot('caption-gallery');
+  await run(`$('captionGalleryLibrary').click(); document.querySelector('#cgFilters [data-category=all]').click()`);
+  await check('Library compares all presets on one first frame', `$('cgCards').children.length===39 && $('cgCards').querySelectorAll('img').length===39 && new Set([...$('cgCards').querySelectorAll('img')].map(x=>x.src)).size===1`);
+  await screenshot('caption-library');
+  await run(`[...$('cgCards').children].find(card=>card.querySelector('strong').textContent==='Magazine').click(); $('cgAccent').value='#fe5342'; $('cgAccent').dispatchEvent(new Event('input')); $('cgApply').click(); window.galleryProject=buildProject(); selectCaptionStyle('klasik'); applyProjectSettings(galleryProject,true)`);
+  await check('Glide uses fixed keyword emphasis and original script font', `(()=>{const style=CaptionStyles.get('subtle-glide'); const words=CaptionStyles.words('subtle-glide',null,{words:['bu','hikâyemiz'],active:0}); return style.highlightFace.file==='PinyonScript-Regular.ttf' && words[1].active && words[1].scale===3.1 && !words[0].active;})()`);
+  await check('Gallery selection and appearance survive project restore', `!$('captionGallery').open && subStyleValue==='subtle-magazine' && captionAppearance.accent==='#fe5342'`);
+  const presets = Object.fromEntries(fs.readdirSync(path.join(root,'renderer/subtle-engine/styles')).map(file=>[file.slice(0,-5),JSON.parse(fs.readFileSync(path.join(root,'renderer/subtle-engine/styles',file),'utf8'))]));
+  const nativeCatalogCheck=await run(`(async()=>{
+    for(const [id,style] of Object.entries(${JSON.stringify(presets)})) {
+      const host=document.createElement('div'); document.body.append(host);
+      const captions={version:1,style:id,video:{width:360,height:640,fps:30,durationMs:2000},pages:[{startMs:0,endMs:2000,words:[
+        {text:'Bir',startMs:0,endMs:320,line:0},{text:'hikâye',startMs:320,endMs:760,line:0,emphasis:true},{text:'başlıyor',startMs:760,endMs:1500,line:0}]}]};
+      const player=await SubtleEngine.mount(host,captions,style);
+      player.seek(.95);
+      const drawn=!!host.querySelector('svg text');
+      player.dispose();host.remove();
+      if(!drawn)return id;
+    }
+    return null;
+  })()`);
+  if(nativeCatalogCheck)throw Error('Missing native SVG text: '+nativeCatalogCheck);
+  checks.push('All original Subtle components paint visible SVG text');
   if (errors.length) throw Error(errors.join('\n'));
   fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ checks, errors, waveformRequests: calls.filter(c => c.channel === 'waveform').length }, null, 2));
   app.exit(0);
