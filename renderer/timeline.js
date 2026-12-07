@@ -14,7 +14,7 @@
     <p id="sequenceStatus" class="sequence-note" role="status">Parçalar boşluksuz birleşir. Kaynak dosya değişmez.</p>`;
   sourceShell.before(desk);
   const modes = document.createElement('div'); modes.className = 'sequence-modes';
-  modes.innerHTML = '<button id="sequenceSourceTab" class="btn-ghost small active" aria-pressed="true">Kaynak seçimi</button><button id="sequenceEditTab" class="btn-ghost small" aria-pressed="false">Kurgu</button><span class="sequence-spacer"></span>';
+  modes.innerHTML = '<div class="segmented" role="group" aria-label="Çalışma modu"><button id="sequenceSourceTab" class="seg active" aria-pressed="true">Kaynak seçimi</button><button id="sequenceEditTab" class="seg" aria-pressed="false">Kurgu</button></div><span class="sequence-spacer"></span>';
   desk.before(modes); modes.append($('sequenceAdd'), $('editUndo'), $('editRedo'));
   let editing = false;
   function mode(value) {
