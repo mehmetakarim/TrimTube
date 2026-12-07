@@ -29,10 +29,11 @@
     const view = $(spec.id), inner = view.querySelector('.view-inner');
     inner.classList.add('workspace-inner');
     const heading = inner.querySelector('.view-head');
-    const eyebrow = document.createElement('span'); eyebrow.className = 'studio-eyebrow'; eyebrow.textContent = spec.label; heading.prepend(eyebrow);
-    heading.querySelector('.view-title').setAttribute('role', 'heading');
-    heading.querySelector('.view-title').setAttribute('aria-level', '1');
-    heading.querySelector('.view-sub').textContent = spec.title;
+    // Her sayfa aynı başlık kalıbını kullanır: küçük etiket sayfa adı, başlık tek cümlelik amaç.
+    const name = heading.querySelector('.view-title');
+    const eyebrow = document.createElement('span'); eyebrow.className = 'studio-eyebrow'; eyebrow.textContent = name.textContent; heading.prepend(eyebrow);
+    name.setAttribute('role', 'heading'); name.setAttribute('aria-level', '1'); name.textContent = spec.title;
+    heading.querySelector('.view-sub').remove();
     const grid = document.createElement('div'); grid.className = 'workspace-grid';
     const input = card('Kaynak ve seçenekler', 'Neyle çalışacağını ve nasıl işleyeceğini belirle.');
     const output = card(spec.view === 'compress' ? 'Boyut karşılaştırması' : 'Öneriler ve sonuç', spec.hint);
@@ -104,7 +105,7 @@
     $('workspaceBack').classList.toggle('hidden', currentView === 'cutter');
     const selected = document.querySelector(`#sideNav [data-view="${currentView}"]`);
     $('workspaceName').textContent = selected?.textContent.trim() || '';
-    $('workspaceName').classList.toggle('hidden', currentView === 'cutter');
+    $('workspaceName').classList.add('hidden');
   }
   window.workspaceResult = (prefix, file) => {
     const button = $(`${prefix}EditResult`); if (!button) return;

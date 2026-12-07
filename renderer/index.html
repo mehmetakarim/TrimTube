@@ -552,8 +552,8 @@
       <div class="vv-shell">
         <header class="vv-head">
           <div class="vv-head-title">
-            <span class="studio-eyebrow">Metni anlat</span>
-            <span class="view-title" role="heading" aria-level="1">Anlatımlı Video</span>
+            <span class="studio-eyebrow">Anlatımlı Video</span>
+            <span class="view-title" role="heading" aria-level="1">Metni sese ve videoya dönüştür.</span>
           </div>
           <ol class="vv-steps" id="vvSteps" aria-label="Adımlar">
             <li data-step="1">Kaynak</li>
@@ -686,6 +686,10 @@
                   <span id="vvResultTitle" class="cmp-result-title"></span>
                   <span id="vvResultSub" class="cmp-result-sub"></span>
                 </div>
+                <div class="vv-result-actions">
+                  <button id="vvOpenFolderBtn" class="btn-ghost small hidden">Klasörü aç</button>
+                  <button id="vvToDeskBtn" class="btn-ghost small hidden" title="Videoyu sahne parçaları ve altyazı katmanıyla kurgu masasına yükle">Kurgu masasına taşı</button>
+                </div>
               </div>
               <div id="vvError" class="error-banner hidden"></div>
             </div>
@@ -695,8 +699,6 @@
         <div class="cmp-foot vv-foot">
           <span id="vvFootHint" class="cmp-foot-hint">Önce metin hazırlanır; onayladığında seslendirilir ve video üretilir.</span>
           <button id="vvCancelBtn" class="btn-ghost small hidden">İptal</button>
-          <button id="vvOpenFolderBtn" class="btn-ghost small hidden">Klasörü aç</button>
-          <button id="vvToDeskBtn" class="btn-ghost small hidden" title="Videoyu sahne parçaları ve altyazı katmanıyla kurgu masasına yükle">Kurgu masasına taşı</button>
           <button id="vvScriptBtn" class="btn-primary small">Metni hazırla</button>
           <button id="vvProduceBtn" class="btn-primary small hidden">Onayla ve videoyu üret</button>
         </div>
@@ -707,8 +709,8 @@
     <section id="viewSettings" class="view view-scroll hidden">
       <div class="view-inner">
         <div class="view-head">
-          <span class="view-title">Ayarlar</span>
-          <span class="view-sub">Varsayılanlar, görünüm ve önbellek</span>
+          <span class="studio-eyebrow">Ayarlar</span>
+          <span class="view-title" role="heading" aria-level="1">Varsayılanlar, görünüm ve bağlantılar.</span>
         </div>
 
         <div class="setting-group">

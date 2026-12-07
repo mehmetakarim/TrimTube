@@ -61,6 +61,8 @@
 .vv-source-view pre { margin-top: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; font: 12px/1.5 inherit; color: var(--muted); background: var(--fill); border-radius: var(--r-md); padding: 10px; }
 
 .vv-result { flex-direction: column; align-items: stretch; gap: 10px; }
+.vv-result-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.vv-result-actions:not(:has(button:not(.hidden))) { display: none; }
 .vv-preview { width: 100%; max-height: 52vh; border-radius: var(--r-md); background: #000; }
 #vvProgressFill { height: 100%; width: 0%; border-radius: var(--r-xs); background: var(--accent); transition: width .2s linear; }
 #vvProgressText { font-variant-numeric: tabular-nums; }
@@ -88,8 +90,7 @@
 #viewVoice.vv-view { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 16px 20px 0; }
 .vv-shell { flex: 1; min-height: 0; width: 100%; max-width: 1760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .vv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.vv-head-title { display: flex; flex-direction: column; gap: 4px; }
-.vv-head .view-title { font-size: 26px; }
+.vv-head-title { display: flex; flex-direction: column; }
 .vv-steps { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; counter-reset: vvstep; }
 .vv-steps li { counter-increment: vvstep; font-size: var(--fs-md); color: var(--muted); padding: 6px 12px 6px 8px; border: 1px solid var(--border); border-radius: var(--r-pill); display: flex; align-items: center; gap: 7px; }
 .vv-steps li::before { content: counter(vvstep); width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: 700; background: var(--fill); color: var(--muted); }

@@ -998,7 +998,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* ---- Bildirim toast'u (başarı) ---- */
 .toast {
   position: fixed;
-  bottom: 22px;
+  top: 78px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 400;
@@ -1016,7 +1016,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes toast-in {
-  from { opacity: 0; transform: translate(-50%, 12px); }
+  from { opacity: 0; transform: translate(-50%, -12px); }
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 .toast-icon { display: flex; flex: none; }
