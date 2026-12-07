@@ -30,7 +30,7 @@
 .review-transcript { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 14px; }
 #reviewCues { max-height: 230px; overflow-y: auto; display: grid; gap: 8px; font-size: var(--fs-md); color: var(--muted); }
 .review-cue { display: grid; grid-template-columns: 46px 72px 72px 1fr 40px; gap: 8px; align-items: center; }
-.review-cue textarea, .review-cue input, .review-transport select { border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 8px; border-radius: var(--r-sm); min-width: 0; font: inherit; }
+.review-cue textarea, .review-cue input { border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 8px; border-radius: var(--r-sm); min-width: 0; font: inherit; }
 .review-cue textarea { resize: vertical; }
 #proofModal { z-index:1100; }
 .proof-card { width:min(760px,94vw); max-height:92vh; overflow:auto; padding:18px; border:1px solid var(--border); border-radius: var(--r-lg); background:var(--panel); color:var(--text); }
@@ -69,7 +69,6 @@
 #trackPreviewModal .tp-assessment { font-size: var(--fs-sm); padding: 6px 20px; }
 .review-controls { gap: 9px; padding-bottom: 10px; }
 .review-tabs { justify-self: start; }
-.review-tabs .seg { padding: 7px 12px; }
 .review-tuning.hidden, .review-transcript.hidden { display: none; }
 .review-transcript { border: 0; padding-top: 0; }
 #reviewCues { max-height: 150px; }
@@ -115,3 +114,21 @@
 
 .publish-profiles textarea { width:100%; box-sizing:border-box; resize:vertical; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:8px; border-radius: var(--r-sm); }
 .publish-profiles input[type=checkbox] { width:auto; }
+
+/* Kontrol masası düzeni: oynatma çubuğu · sekmeler ve platform rehberi · karar çubuğu */
+.review-transport #tpPlayBtn { min-width: 74px; }
+.review-transport output { color: var(--muted); }
+.review-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.review-guide { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+#trackPreviewModal .tp-foot-hint { display: none; }
+#trackPreviewModal .tp-modal-foot { padding: 12px 20px; }
+.review-save { padding-top: 0; border-top: 0; gap: 8px; }
+.review-save span { order: -2; }
+.review-save .btn-download { height: var(--h-md); padding: 0 16px; }
+#reviewProof { order: -1; border-color: transparent; background: transparent; color: var(--muted); margin-right: 4px; }
+#reviewProof:hover:not(:disabled) { background: var(--fill); color: var(--text); }
+.review-cue { align-items: start; }
+.review-cue input, .review-cue > button { height: var(--h-md); }
+.review-cue input { padding: 0 8px; }
+.review-find { align-items: center; }
+.review-find input { height: var(--h-sm); padding: 0 8px; }

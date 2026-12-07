@@ -28,6 +28,11 @@
   const tuning = controls.querySelector('.review-tuning'), transcript = controls.querySelector('.review-transcript');
   tuning.id = 'reviewFramePanel'; transcript.id = 'reviewTextPanel'; tuning.setAttribute('role', 'tabpanel'); transcript.setAttribute('role', 'tabpanel');
   tuning.before(tabs);
+  // Oynatma düğmeleri kaydırıcının yanında, platform rehberi sekmelerle aynı satırda durur; alt çubuk yalnızca uygulama kararlarına kalır.
+  const bar = document.createElement('div'); bar.className = 'review-bar'; tabs.before(bar);
+  const guide = document.createElement('span'); guide.className = 'review-guide'; guide.title = 'Platform maskeleri yaklaşık rehberdir; çıktıya eklenmez.';
+  guide.append('Platform rehberi', $('tpSafeZoneSeg')); bar.append(tabs, guide);
+  controls.querySelector('.review-transport').prepend($('tpPlayBtn'), $('tpMuteBtn'));
   function selectReviewTab(text) {
     tuning.classList.toggle('hidden', text); transcript.classList.toggle('hidden', !text);
     for (const [id, active] of [['reviewTabFrame', !text], ['reviewTabText', text]]) { $(id).classList.toggle('active', active); $(id).setAttribute('aria-selected', String(active)); $(id).tabIndex = active ? 0 : -1; }
@@ -62,7 +67,7 @@
     window.sessionCheckpoint?.(); doc.cues = cues; doc.approved = false; renderCues(); refresh(); window.sessionCommit?.();
   }
   const search = document.createElement('div'); search.className = 'review-find';
-  search.innerHTML = '<input id="reviewFind" aria-label="Altyazıda bul" placeholder="Bul"><input id="reviewReplace" aria-label="Yeni metin" placeholder="Yerine yaz"><button id="reviewReplaceAll" class="btn-ghost small">Tümünü değiştir</button><button id="reviewUndo" class="btn-ghost small">↶ Geri al</button><button id="reviewRedo" class="btn-ghost small">↷</button>';
+  search.innerHTML = '<input id="reviewFind" aria-label="Altyazıda bul" placeholder="Bul"><input id="reviewReplace" aria-label="Yeni metin" placeholder="Yerine yaz"><button id="reviewReplaceAll" class="btn-ghost small">Tümünü değiştir</button><span class="btn-group" role="group" aria-label="Geçmiş"><button id="reviewUndo" class="btn-ghost small" title="Geri al (Ctrl+Z)" aria-label="Geri al">↶</button><button id="reviewRedo" class="btn-ghost small" title="İleri al (Ctrl+Shift+Z)" aria-label="İleri al">↷</button></span>';
   $('reviewCues').before(search);
   $('reviewUndo').onclick = () => $('editUndo')?.click(); $('reviewRedo').onclick = () => $('editRedo')?.click();
   $('reviewReplaceAll').onclick = () => {
