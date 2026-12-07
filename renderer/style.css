@@ -240,6 +240,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 .btn-ghost, .icon-btn, .mini-btn, .duration-preset { border-color: var(--border); background: var(--surface); color: var(--text); }
 .btn-ghost { padding: 0 12px; font-size: var(--fs-md); }
 .btn-ghost:hover:not(:disabled), .icon-btn:hover:not(:disabled), .mini-btn:hover:not(:disabled), .duration-preset:hover:not(:disabled) { background: var(--fill-hover); }
+.btn-quiet { flex: none; height: var(--h-md); padding: 0 8px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-size: var(--fs-md); font-weight: 500; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease; }
+.btn-quiet:hover:not(:disabled) { background: var(--fill); color: var(--text); }
+.btn-quiet.small { height: var(--h-sm); }
 .btn-group { display: flex; flex: none; }
 .btn-group > button { border-radius: 0; margin-left: -1px; }
 .btn-group > button:first-child { border-radius: var(--r-md) 0 0 var(--r-md); margin-left: 0; }

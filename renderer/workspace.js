@@ -85,7 +85,7 @@
   groups.forEach(group => (group.querySelector('#setGeminiKey') ? services : prefs).append(group));
   const settingsGrid = document.createElement('div'); settingsGrid.className = 'workspace-grid'; settingsGrid.append(prefs, services);
   settingsInner.insertBefore(settingsGrid, $('settingsVersion'));
-  document.querySelectorAll('#viewSettings button').forEach(button => { if (button.textContent === 'Ücretsiz anahtar al') button.textContent = 'Anahtar al'; });
+  document.querySelectorAll('#viewSettings button').forEach(button => { if (button.textContent === 'Ücretsiz anahtar al') button.textContent = 'Anahtar al ↗'; });
 
   function refreshReuse() {
     for (const spec of states) if (spec.prefix) {

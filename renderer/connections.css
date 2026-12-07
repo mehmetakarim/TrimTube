@@ -18,3 +18,9 @@ details.connection-card { display: block; }
 details.connection-card > summary { cursor: pointer; font: 600 13px var(--display-font); color: var(--accent); }
 details.connection-card[open] > :not(summary) { margin-top: 12px; }
 details.connection-card:not([open]) > :not(summary) { display: none; }
+.connection-key { position: relative; flex-wrap: nowrap; }
+.connection-key .ai-key-input { height: var(--h-sm); padding-right: 64px; }
+.connection-key .btn-quiet { position: absolute; right: calc(var(--save-width, 68px) + 10px); height: 22px; padding: 0 6px; font-size: var(--fs-sm); }
+.connection-key .btn-primary { min-width: 68px; }
+.connection-actions .connection-remove { margin-left: auto; }
+.connection-actions .connection-remove:hover:not(:disabled) { color: var(--red); }

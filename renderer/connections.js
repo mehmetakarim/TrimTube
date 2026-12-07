@@ -25,18 +25,19 @@
   }
   for (const [id, title, purpose, setting] of fields) {
     const card = document.createElement('section'); card.className = 'connection-card';
-    card.innerHTML = `<div class="connection-heading"><strong>${title}</strong><span>${purpose}</span></div><label class="connection-key-label" for="${existing[id].id}">API anahtarı</label><div class="connection-key"></div><div class="connection-actions"><button id="${id}KeySaveBtn" class="btn-ghost small">Kaydet</button><button id="${id}KeyTestBtn" class="btn-ghost small">Bağlantıyı test et</button></div><p id="${id}KeyStatus" class="connection-status" role="status">Henüz doğrulanmadı</p>`;
+    card.innerHTML = `<div class="connection-heading"><strong>${title}</strong><span>${purpose}</span></div><label class="connection-key-label" for="${existing[id].id}">API anahtarı</label><div class="connection-key"></div><div class="connection-actions"><button id="${id}KeySaveBtn" class="btn-primary small">Kaydet</button><button id="${id}KeyTestBtn" class="btn-ghost small">Bağlantıyı test et</button></div><p id="${id}KeyStatus" class="connection-status" role="status">Henüz doğrulanmadı</p>`;
     const input = existing[id]; card.querySelector('.connection-key').append(input);
-    const reveal = document.createElement('button'); reveal.className = 'btn-ghost small'; reveal.textContent = 'Girdiğini göster'; reveal.type = 'button'; reveal.setAttribute('aria-label', `${title} anahtarını göster`); reveal.setAttribute('aria-pressed', 'false');
-    reveal.onclick = () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; reveal.textContent = show ? 'Gizle' : 'Girdiğini göster'; reveal.setAttribute('aria-pressed', String(show)); };
-    card.querySelector('.connection-key').append(reveal);
-    if (pageButtons[id]) card.querySelector('.connection-actions').append(pageButtons[id]);
+    const reveal = document.createElement('button'); reveal.className = 'btn-quiet small'; reveal.textContent = 'Göster'; reveal.type = 'button'; reveal.setAttribute('aria-label', `${title} anahtarını göster`); reveal.setAttribute('aria-pressed', 'false');
+    reveal.onclick = () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; reveal.textContent = show ? 'Gizle' : 'Göster'; reveal.setAttribute('aria-pressed', String(show)); };
+    // Tek ana eylem Kaydet'tir ve anahtar alanının yanında durur; test ikincil, anahtar alma ve kaldırma sessiz bağlantılardır.
+    card.querySelector('.connection-key').append(reveal, card.querySelector(`#${id}KeySaveBtn`));
+    if (pageButtons[id]) { pageButtons[id].className = 'btn-quiet small'; card.querySelector('.connection-actions').append(pageButtons[id]); }
     host.append(card);
     const state = states[id] = { input, setting, revision: 0, dirty: false, removing: false };
     input.addEventListener('input', () => { state.revision++; state.dirty = true; state.removing = false; message(id, 'Değişiklik kaydedilmedi'); if (id === 'gemini') { $('modelCatalog').replaceChildren(); $('modelCatalogStatus').textContent = 'Anahtar değişti. Modelleri görmek için bağlantıyı yeniden test edin.'; } });
     input.addEventListener('change', () => { persist(id); });
     $(`${id}KeySaveBtn`).onclick = () => persist(id);
-    const remove = document.createElement('button'); remove.id = `${id}KeyRemoveBtn`; remove.className = 'btn-ghost small'; remove.textContent = 'Kaldır';
+    const remove = document.createElement('button'); remove.id = `${id}KeyRemoveBtn`; remove.className = 'btn-quiet small connection-remove'; remove.textContent = 'Anahtarı kaldır';
     remove.onclick = () => { state.revision++; state.dirty = true; state.removing = true; input.value = ''; persist(id); };
     card.querySelector('.connection-actions').append(remove);
     $(`${id}KeyTestBtn`).onclick = async () => {
