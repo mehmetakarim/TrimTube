@@ -227,18 +227,69 @@
   $('cgApply').onclick=()=>{window.sessionCheckpoint?.();selectCaptionStyle(chosen,appearance);window.sessionCommit?.();dialog.close();showToast(name(chosen)+' altyazı stili uygulandı');};
 
   // Stil rafı: altyazı alt panelinde stiller doğrudan listelenir ve tek tıkla seçilir.
+  // Kartlar taklit değil, Subtle motorunun kendi çizimidir; seçili kart canlı oynar.
   const shelf=document.createElement('section');shelf.id='subStyleShelf';shelf.className='sub-shelf';shelf.setAttribute('aria-label','Altyazı stilleri');
-  shelf.innerHTML='<span class="label">Stil</span><nav class="sub-shelf-filters" aria-label="Stil kategorileri"></nav><div class="sub-shelf-grid"></div>';
+  shelf.innerHTML='<div class="sub-shelf-head"><span class="label">Stil</span><button id="subShelfProof" class="btn-quiet small" type="button" title="Seçili stille 5 saniyelik gerçek çıktıyı üretir; kişi maskesi dahil">5 sn gerçek önizleme</button></div><nav class="sub-shelf-filters" aria-label="Stil kategorileri"></nav><div class="sub-shelf-grid"></div>';
   // Hazırlama düğmesi üstte kalsın diye raf ve galeri düğmesi altyazı kartının sonuna yerleşir.
   $('subCard').append(shelf,trigger);
-  let shelfCategory='featured';
+  $('subShelfProof').onclick=()=>$('proofOpen')?.click();
+  let shelfCategory='featured',shelfQueue=Promise.resolve(),shelfLive=null,shelfFrame=null,shelfFrameKey=null;
+  const shelfData=new Map();
+  const shelfWords=sample.words.map((word,i)=>({word,start:i*.27,end:i*.27+.27}));
+  const stopShelfLive=()=>{if(!shelfLive)return;cancelAnimationFrame(shelfLive.raf);shelfLive.player.dispose();shelfLive=null;};
+  const shelfObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries) {
+      if(!entry.isIntersecting)continue;
+      shelfObserver.unobserve(entry.target);
+      shelfQueue=shelfQueue.then(()=>paintShelfCard(entry.target)).catch(()=>{});
+    }
+  },{rootMargin:'160px'});
+  async function paintShelfCard(stage) {
+    if(!stage.isConnected||!window.SubtleEngine)return;
+    const id=stage.dataset.preset,selected=id===subStyleValue;
+    const key=id+(selected?JSON.stringify(captionAppearance||null):'');
+    if(!shelfData.has(key))shelfData.set(key,await window.api.captionStylePreview({id,appearance:selected?captionAppearance:undefined,words:shelfWords,duration:1.5}));
+    const data=shelfData.get(key);
+    if(!data||!stage.isConnected)return;
+    const host=document.createElement('div');host.className='sub-shelf-native';
+    const player=await window.SubtleEngine.mount(host,data.captions,data.style);
+    if(!stage.isConnected){player.dispose();return;}
+    const canvas=stage.firstElementChild;frameShelfStage(stage);
+    if(selected) {
+      // Seçili stil döngüyle oynar: 1,5 sn animasyon, ardından kısa bir bekleme.
+      stopShelfLive();canvas.append(host);
+      const began=performance.now(),live=shelfLive={player,raf:0};
+      const tick=()=>{if(shelfLive!==live)return;if(!host.isConnected){stopShelfLive();return;}player.seek(Math.min(1.45,((performance.now()-began)/1000)%2.1));live.raf=requestAnimationFrame(tick);};
+      tick();return;
+    }
+    player.seek(.78);
+    const svg=host.firstElementChild?.cloneNode(true);
+    player.dispose();
+    if(!svg)return;
+    host.append(svg);canvas.append(host);
+  }
+  // Gerçek altyazı 9:16 karede küçüktür; kart, karenin altyazının durduğu bölümünü tam genişlikte gösterir.
+  function frameShelfStage(stage) {
+    const width=stage.clientWidth,height=stage.clientHeight;
+    if(!width)return;
+    const scale=width/360*1.25,position=(settings(stage.dataset.preset)?.position||72)/100;
+    const shift=Math.max(height-640*scale,Math.min(0,height/2-640*scale*position));
+    stage.firstElementChild.style.transform='translate('+(width-360*scale)/2+'px,'+shift+'px) scale('+scale+')';
+  }
   const inShelf=id=>shelfCategory==='all'||(shelfCategory==='featured'&&featured.includes(id))||(shelfCategory==='behind'&&get(id).behind)||group(id)===shelfCategory;
   function renderShelf() {
     const filters=shelf.querySelector('.sub-shelf-filters'),grid=shelf.querySelector('.sub-shelf-grid');
+    stopShelfLive();shelfObserver.disconnect();
     filters.replaceChildren();grid.replaceChildren();
     for(const [key,label] of Object.entries(categories)) {
       const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(key===shelfCategory));
       button.onclick=()=>{shelfCategory=key;renderShelf();};filters.append(button);
+    }
+    // Kartların arkasında videonun kendi karesi durur; kaynak değişince yenilenir.
+    const frameKey=currentLocalFile||previewUrl||'';
+    if(frameKey!==shelfFrameKey) {
+      shelfFrameKey=frameKey;shelfFrame=null;
+      if(frameKey)window.api.captionFirstFrame({url:previewUrl,videoId:currentVideoId,localPath:currentLocalFile}).then(image=>{if(shelfFrameKey===frameKey&&image){shelfFrame=image;if(!shelf.hidden)renderShelf();}}).catch(()=>{});
     }
     // Seçili stil süzgeç dışında kalsa da listenin başında görünür.
     const shown=ids.filter(inShelf);
@@ -246,14 +297,13 @@
     for(const id of shown) {
       const card=document.createElement('button');card.type='button';card.className='sub-shelf-card';card.dataset.style=id;card.title=get(id)?.description||name(id);
       card.setAttribute('aria-pressed',String(id===subStyleValue));
-      const stage=document.createElement('div');stage.className='cg-stage';
-      const cap=document.createElement('div');cap.className='cg-caption';
-      const opts=settings(id,id===subStyleValue?captionAppearance:null);
-      paint(cap,id,opts,sample);cap.style.top=(opts?.position||76)+'%';stage.append(cap);
-      const label=document.createElement('span');label.textContent=name(id);
+      const stage=document.createElement('div');stage.className='sub-shelf-stage';stage.dataset.preset=id;
+      const canvas=document.createElement('div');canvas.className='sub-shelf-canvas';stage.append(canvas);
+      if(shelfFrame){const image=new Image();image.src=shelfFrame;image.alt='';canvas.append(image);}
+      const label=document.createElement('span');label.textContent=name(id)+(get(id)?.behind?' · arkada':'');
       card.append(stage,label);
       card.onclick=()=>{if(id===subStyleValue)return;window.sessionCheckpoint?.();selectCaptionStyle(id);window.sessionCommit?.();};
-      grid.append(card);
+      grid.append(card);frameShelfStage(stage);shelfObserver.observe(stage);
     }
   }
   const selectionChanged=window.captionSelectionChanged;

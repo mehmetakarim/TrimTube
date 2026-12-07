@@ -68,6 +68,14 @@ for (const [, channel] of fs.readFileSync(path.join(root, 'preload.js'), 'utf8')
     if (channel === 'output-proof') {await new Promise(resolve=>setTimeout(resolve,150));return {id:'qa-proof',url:pathToFileURL(proofSource).href,duration:5};}
     if (channel === 'download') return data.title === 'qa-retry' && retryCount++ === 0 ? { ok: false, error: 'Geçici test hatası' } : { ok: true };
     if (channel === 'caption-first-frame') return strip;
+    if (channel === 'caption-style-preview') {
+      // Gerçek hazırlama Python ve FFmpeg ister; arayüz testi için aynı biçimde küçük bir yanıt yeter.
+      const id = String(data?.id || '').replace(/^subtle-/, ''), file = path.join(root, 'renderer/subtle-engine/styles', id + '.json');
+      if (!fs.existsSync(file) || !Array.isArray(data.words)) return null;
+      const durationMs = Math.round(data.duration * 1000);
+      return { style: JSON.parse(fs.readFileSync(file, 'utf8')), captions: { version: 1, style: id, video: { width: 360, height: 640, fps: 30, durationMs },
+        pages: [{ startMs: 0, endMs: durationMs, words: data.words.slice(0, 6).map((w, i) => ({ text: w.word, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000), line: 0, emphasis: i === 1 })) }] } };
+    }
     if (channel === 'youtube-preview') { await new Promise(resolve=>setTimeout(resolve,120)); return {url:pathToFileURL(source).href}; }
     if (channel === 'local-info') return { id: 'qa', title: 'Yerel test', duration: 90, size: 2048000, width: 640, height: 360, localFile: source, previewUrl: pathToFileURL(source).href };
     if (channel === 'track-preview') {
@@ -459,6 +467,9 @@ app.whenReady().then(async () => {
   await check('Late preview result cannot replace a different source', `currentVideoId==='new-source' && previewUrl===null`);
   await run(`populateFromInfo(JSON.parse(${JSON.stringify(JSON.stringify({id:'gallery',title:'Galeri testi',duration:90,previewUrl:pathToFileURL(source).href,localFile:source}))})); $('subEnable').checked=false; $('subEnable').dispatchEvent(new Event('change')); `);
   await check('Gallery is hidden while subtitles are off', `$('captionGalleryOpen').hidden`);
+  await run(`$('subEnable').checked=true; $('subEnable').dispatchEvent(new Event('change')); $('toolTab-subtitle').click()`);
+  await check('Style shelf draws its cards with the Subtle engine', `(async()=>{for(let i=0;i<80;i++){const stages=[...document.querySelectorAll('#subStyleShelf .sub-shelf-stage')];if(stages.length>=8&&stages.slice(0,4).every(s=>s.querySelector('.sub-shelf-native svg')))return true;await new Promise(r=>setTimeout(r,250));}return false;})()`);
+  await screenshot('caption-shelf');
   await run(`$('subEnable').checked=true; $('subEnable').dispatchEvent(new Event('change')); $('captionGalleryOpen').click()`); await delay(250);
   await check('Gallery opens on the loaded clip', `$('captionGallery').open && $('cgVideo').readyState>=1`);
   await run(`$('cgNext').click()`);
