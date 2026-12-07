@@ -8,17 +8,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .side-nav.collapsed { width: 64px; border-right: 1px solid var(--hairline); }
 .side-nav.collapsed .side-nav-inner { width: 64px; }
 .side-nav.collapsed .nav-item { justify-content: center; padding: 13px 0; }
-.side-nav.collapsed .nav-item span, .side-nav.collapsed .brand-name { display: none; }
+.side-nav.collapsed .nav-item span { display: none; }
 .nav-item { min-height: 44px; color: var(--muted); border-radius: var(--r-md); }
 .nav-item.active { box-shadow: inset 3px 0 var(--accent); }
-.nav-brand { height: 43px; display: flex; align-items: center; gap: 10px; padding: 0 7px; margin-bottom: 18px; }
-.brand-symbol { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border-radius: var(--r-md); background: #4263eb; color: white; font: 700 23px var(--display-font); }
-.brand-symbol span { font-size: 30px; margin-left: -2px; }
-.brand-name { font: 600 19px var(--display-font); letter-spacing: -.6px; }
 .toolbar { min-height: 66px; padding: 12px 20px; background: var(--panel); }
 .toolbar .btn-primary, .toolbar .icon-btn, .toolbar .btn-ghost { height: 36px; }
 .toolbar .icon-btn { width: 36px; }
-.url-pill { border: 1px solid var(--border); background: var(--surface); max-width: 740px; border-radius: var(--r-md); }
+.url-pill { border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-md); }
 .url-pill input { min-width: 0; }
 .stage { gap: 12px; padding: 18px; overflow: auto; }
 .stage-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; }
@@ -132,10 +128,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .side-nav { position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
   .side-nav:not(.collapsed) { width: 64px; }
   .side-nav:not(.collapsed) .side-nav-inner { width: 64px; }
-  .side-nav .nav-item span, .side-nav .brand-name { display: none; }
+  .side-nav .nav-item span { display: none; }
   .side-nav .nav-item { justify-content: center; padding: 13px 0; }
   .body { flex-direction: column; }
   .panel { width: auto; border-left: 0; border-top: 1px solid var(--border); }
+  .panel-shell > .panel { flex: 1; }
   .player-box { min-height: 230px; }
   .toolbar { padding: 10px; gap: 5px; flex-wrap: wrap; }
   .url-pill { min-width: 150px; }

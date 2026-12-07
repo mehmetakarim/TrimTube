@@ -1,36 +1,47 @@
 // Kadraj, altyazı ve marka araçları. Medya koordinatları element kutusundan ayrıdır.
 (() => {
   const panel = document.querySelector('#viewCutter .panel');
-  const tabs = document.createElement('div');
-  tabs.className = 'editor-tabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Kesit araçları');
-  const area = document.createElement('div'); area.className = 'editor-tool-area';
-  panel.insertBefore(tabs, $('trackCard'));
-  panel.insertBefore(area, $('trackCard'));
-  let activeTab = 'frame';
+  // Araçlar kök panelde kart olarak listelenir; karta basınca aracın ayarları sağdan kayan alt panelde açılır.
+  const shell = document.createElement('div'); shell.className = 'panel-shell'; panel.before(shell); shell.append(panel);
+  const tools = document.createElement('div'); tools.className = 'field';
+  const tabs = document.createElement('div'); tabs.className = 'tool-list'; tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Kesit araçları');
+  const toolsLabel = document.createElement('span'); toolsLabel.className = 'label'; toolsLabel.textContent = 'Araçlar';
+  tools.append(toolsLabel, tabs);
+  panel.insertBefore(tools, $('trackCard'));
+  const drawer = document.createElement('section'); drawer.className = 'tool-drawer'; drawer.id = 'toolDrawer'; drawer.inert = true; drawer.setAttribute('aria-labelledby', 'toolDrawerTitle');
+  drawer.innerHTML = '<header class="tool-drawer-head"><button id="toolBack" class="icon-btn" type="button" aria-label="Araçlara dön" title="Araçlara dön (Esc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h3 id="toolDrawerTitle"></h3></header><div class="tool-drawer-body"></div>';
+  shell.append(drawer);
+  const area = drawer.querySelector('.tool-drawer-body');
+  const icons = {
+    frame: '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17a4.5 4.5 0 0 1 9 0"/>',
+    subtitle: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M14 15h3M7 11h2M12 11h5"/>',
+    brand: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
+  };
+  let activeTab = 'frame', drawerOpen = false;
+  function openTool(key) { activeTab = key; drawerOpen = true; refresh(); $('toolBack').focus({ preventScroll: true }); }
+  function closeTool() { if (!drawerOpen) return; drawerOpen = false; refresh(); buttons[activeTab].focus({ preventScroll: true }); }
   const panes = {};
   const buttons = {};
-  for (const [key, label, ids] of [['frame', 'Kadraj', ['trackCard']], ['subtitle', 'Altyazı', ['subCard']], ['brand', 'Marka', ['brandCard']]]) {
+  const titles = {};
+  for (const [key, label, ids] of [['frame', 'Kişi takibi', ['trackCard']], ['subtitle', 'Altyazı', ['subCard']], ['brand', 'Marka ve filigran', ['brandCard']]]) {
     const button = document.createElement('button');
-    button.id = `toolTab-${key}`; button.textContent = label; button.setAttribute('role', 'tab');
-    button.setAttribute('aria-controls', `toolPane-${key}`);
+    button.id = `toolTab-${key}`; button.type = 'button'; button.className = 'tool-card'; titles[key] = label;
+    button.innerHTML = `<span class="tool-card-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[key]}</svg></span><span class="tool-card-text"><strong></strong><small></small></span><svg class="tool-card-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+    button.querySelector('strong').textContent = label;
+    button.setAttribute('aria-controls', `toolPane-${key}`); button.setAttribute('aria-haspopup', 'true');
     const pane = document.createElement('section');
     pane.id = `toolPane-${key}`; pane.className = 'editor-tool-pane';
-    pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', button.id);
+    pane.setAttribute('aria-labelledby', button.id);
     const empty = document.createElement('p'); empty.className = 'tool-empty';
     empty.textContent = 'Araçları kullanmak için önce bir video aç.'; pane.append(empty);
     for (const id of ids) pane.append($(id));
-    button.addEventListener('click', () => { activeTab = key; refresh(); });
+    button.addEventListener('click', () => openTool(key));
     tabs.append(button); area.append(pane); panes[key] = pane; buttons[key] = button;
   }
   // Output quality belongs with save/export, after the creative controls.
-  area.after($('quality').closest('.field'));
-  tabs.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const keys = Object.keys(buttons); const i = keys.indexOf(activeTab);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length - 1 : (i + (event.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
-    buttons[keys[next]].click(); buttons[keys[next]].focus();
-  });
+  tools.after($('quality').closest('.field'));
+  $('toolBack').addEventListener('click', closeTool);
+  drawer.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); closeTool(); } });
   let picking = false;
   let anchoredAt = null;
 
@@ -57,8 +68,7 @@
     const unavailable = !infoLoaded || audio || gifOnly;
     for (const [key, pane] of Object.entries(panes)) {
       pane.classList.toggle('hidden', key !== activeTab);
-      buttons[key].setAttribute('aria-selected', String(key === activeTab));
-      buttons[key].tabIndex = key === activeTab ? 0 : -1;
+      buttons[key].setAttribute('aria-expanded', String(drawerOpen && key === activeTab));
       pane.querySelector('.tool-empty').classList.toggle('hidden', !unavailable);
       pane.querySelector('.tool-empty').textContent = !infoLoaded ? 'Araçları kullanmak için önce bir video aç.' : audio ? 'Ses çıktısında görüntü araçları uygulanmaz.' : 'GIF çıktısına takip, altyazı ve marka uygulanmaz. Bu araçlar için bir video formatı da seç.';
     }
@@ -83,6 +93,13 @@
     $('titleTiming').classList.toggle('hidden', !$('titleEnable').checked);
     $('titleCount').textContent = `${$('titleText').value.length} / 80 karakter`;
     $('wmSizeLabel').textContent = `%${$('wmSize').value}`;
+    drawer.classList.toggle('open', drawerOpen); drawer.inert = !drawerOpen;
+    $('toolDrawerTitle').textContent = titles[activeTab];
+    const subtitleOn = !unavailable && $('subEnable').checked, logoOn = !unavailable && $('wmEnable').checked, titleOn = !unavailable && $('titleEnable').checked;
+    const note = (key, text) => { buttons[key].querySelector('small').textContent = unavailable ? (infoLoaded ? 'Bu çıktıda kullanılamaz' : 'Önce bir video aç') : text; };
+    note('frame', on ? (trackModeValue === 'speaker' ? 'Açık · aktif konuşan' : 'Açık · tek kişi') : 'Kapalı');
+    note('subtitle', subtitleOn ? `Açık · ${($('captionGalleryOpen')?.textContent.split('·')[1] || '').trim() || 'stil seçili'}` : 'Kapalı');
+    note('brand', logoOn && titleOn ? 'Logo ve başlık' : logoOn ? 'Logo' : titleOn ? 'Başlık' : 'Kapalı');
     buttons.frame.dataset.enabled = String(on);
     buttons.subtitle.dataset.enabled = String(!unavailable && $('subEnable').checked);
     buttons.brand.dataset.enabled = String(!unavailable && ($('wmEnable').checked || $('titleEnable').checked));

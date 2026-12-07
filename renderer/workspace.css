@@ -1,12 +1,24 @@
 /* Araç panelleri: kaynak solda, karar/sonuç sağda. */
-.editor-tabs { display: flex; gap: 2px; padding: 3px; background: var(--fill); border: 1px solid var(--hairline); border-radius: var(--r-md); position: sticky; top: -20px; z-index: 5; }
-.editor-tabs button { flex: 1; height: var(--h-sm); padding: 0 4px; color: var(--muted); border: 0; background: transparent; border-radius: var(--r-sm); font: 500 12px var(--ui-font); white-space: nowrap; }
-.editor-tabs button:hover:not([aria-selected="true"]) { color: var(--text); }
-.editor-tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--border); }
-.editor-tabs button[data-enabled="true"]::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px; background: var(--primary); border-radius: 50%; vertical-align: middle; }
+.panel-shell { position: relative; flex: none; display: flex; overflow: hidden; }
+.tool-list { display: grid; gap: 8px; }
+.tool-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 10px 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; transition: background 0.12s ease, border-color 0.12s ease; }
+.tool-card:hover { background: var(--fill-hover); border-color: var(--faint); }
+.tool-card-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--fill); color: var(--muted); }
+.tool-card[data-enabled="true"] .tool-card-icon { background: var(--accent-soft); color: var(--accent); }
+.tool-card-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.tool-card-text strong { font-size: var(--fs-md); font-weight: 600; }
+.tool-card-text small { font-size: var(--fs-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-card-chevron { flex: none; color: var(--faint); transition: transform 0.12s ease; }
+.tool-card:hover .tool-card-chevron { transform: translateX(2px); color: var(--text); }
+/* Alt panel dışa aktarma satırını örtmez: alt kenarı o satırın yüksekliği kadar yukarıda biter. */
+.tool-drawer { position: absolute; inset: 0 0 73px 0; z-index: 6; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--hairline); transform: translateX(100%); visibility: hidden; transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.24s; }
+.tool-drawer.open { transform: none; visibility: visible; transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s; }
+.tool-drawer-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 18px 12px 12px; border-bottom: 1px solid var(--hairline); }
+.tool-drawer-head h3 { font: 600 15px var(--display-font); }
+.tool-drawer-head .icon-btn { width: var(--h-sm); height: var(--h-sm); border-color: transparent; background: transparent; }
+.tool-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 18px; }
 .panel > * { flex-shrink: 0; }
 .panel > .video-info { display: none; }
-.editor-tool-area { min-height: 92px; flex: none; }
 .editor-tool-pane { display: flex; flex-direction: column; gap: 12px; }
 .tool-empty, .tool-note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; }
 .tool-empty { padding: 16px 12px; border: 1px dashed var(--border); border-radius: var(--r-md); }
@@ -79,3 +91,17 @@
   .view-scroll { padding: 20px 16px; }
   .workspace-actions { bottom: -20px; }
 }
+/* Altyazı stilleri alt panelde doğrudan seçilir; ince ayar için galeri açılır. */
+.sub-shelf { display: grid; gap: 10px; margin-top: 12px; }
+.sub-shelf[hidden] { display: none; }
+.sub-shelf-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.sub-shelf-filters button { height: var(--h-xs); padding: 0 9px; border: 1px solid var(--border); border-radius: var(--r-pill); background: transparent; color: var(--muted); font-size: var(--fs-sm); }
+.sub-shelf-filters button:hover { color: var(--text); }
+.sub-shelf-filters [aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.sub-shelf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.sub-shelf-card { display: grid; gap: 5px; padding: 0; border: 0; background: none; color: var(--muted); text-align: left; cursor: pointer; }
+.sub-shelf-card .cg-stage { border-radius: var(--r-md); background: #151414; box-shadow: 0 0 0 1px var(--border); }
+.sub-shelf-card:hover .cg-stage { box-shadow: 0 0 0 1px var(--faint); }
+.sub-shelf-card[aria-pressed="true"] .cg-stage { box-shadow: 0 0 0 2px var(--primary); }
+.sub-shelf-card span { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-shelf-card[aria-pressed="true"] span { color: var(--text); font-weight: 600; }

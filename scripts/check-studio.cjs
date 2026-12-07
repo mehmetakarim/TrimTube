@@ -154,7 +154,7 @@ app.whenReady().then(async () => {
   await check('Letterbox clicks are rejected', `trackPoint === null && $('personStatus').textContent.includes('Siyah')`);
   await run(`(() => { const r = $('preview').getBoundingClientRect(); window.editorPickPerson({clientX:r.left+r.width/2,clientY:r.top+r.height/2,preventDefault(){}}); })()`);
   await check('Selection uses image coordinates and starting time', `Math.abs(trackPoint.x-.5)<.01 && Math.abs(trackPoint.y-.5)<.01 && trackPoint.at === 5`);
-  await check('Expanded tracking controls do not overlap output quality', `document.querySelector('.editor-tool-area').getBoundingClientRect().bottom <= $('quality').closest('.field').getBoundingClientRect().top`);
+  await check('Open tool drawer shows tracking controls and leaves the export row uncovered', `$('toolDrawer').classList.contains('open') && !$('toolDrawer').inert && $('toolDrawer').contains($('trackEnable')) && $('toolDrawer').getBoundingClientRect().bottom <= document.querySelector('.download-row').getBoundingClientRect().top + 1`);
   await run(`$('trackPreviewBtn').scrollIntoView({block:'nearest'})`);
   await screenshot('tools-tracking');
   await run(`$('rangeStart').value=6; $('rangeStart').dispatchEvent(new Event('input')); computeZoomWindow()`);

@@ -225,4 +225,38 @@
   }
   $('cgReset').onclick=()=>choose(chosen);
   $('cgApply').onclick=()=>{window.sessionCheckpoint?.();selectCaptionStyle(chosen,appearance);window.sessionCommit?.();dialog.close();showToast(name(chosen)+' altyazı stili uygulandı');};
+
+  // Stil rafı: altyazı alt panelinde stiller doğrudan listelenir ve tek tıkla seçilir.
+  const shelf=document.createElement('section');shelf.id='subStyleShelf';shelf.className='sub-shelf';shelf.setAttribute('aria-label','Altyazı stilleri');
+  shelf.innerHTML='<span class="label">Stil</span><nav class="sub-shelf-filters" aria-label="Stil kategorileri"></nav><div class="sub-shelf-grid"></div>';
+  // Hazırlama düğmesi üstte kalsın diye raf ve galeri düğmesi altyazı kartının sonuna yerleşir.
+  $('subCard').append(shelf,trigger);
+  let shelfCategory='featured';
+  const inShelf=id=>shelfCategory==='all'||(shelfCategory==='featured'&&featured.includes(id))||(shelfCategory==='behind'&&get(id).behind)||group(id)===shelfCategory;
+  function renderShelf() {
+    const filters=shelf.querySelector('.sub-shelf-filters'),grid=shelf.querySelector('.sub-shelf-grid');
+    filters.replaceChildren();grid.replaceChildren();
+    for(const [key,label] of Object.entries(categories)) {
+      const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(key===shelfCategory));
+      button.onclick=()=>{shelfCategory=key;renderShelf();};filters.append(button);
+    }
+    // Seçili stil süzgeç dışında kalsa da listenin başında görünür.
+    const shown=ids.filter(inShelf);
+    if(get(subStyleValue)&&!shown.includes(subStyleValue))shown.unshift(subStyleValue);
+    for(const id of shown) {
+      const card=document.createElement('button');card.type='button';card.className='sub-shelf-card';card.dataset.style=id;card.title=get(id)?.description||name(id);
+      card.setAttribute('aria-pressed',String(id===subStyleValue));
+      const stage=document.createElement('div');stage.className='cg-stage';
+      const cap=document.createElement('div');cap.className='cg-caption';
+      const opts=settings(id,id===subStyleValue?captionAppearance:null);
+      paint(cap,id,opts,sample);cap.style.top=(opts?.position||76)+'%';stage.append(cap);
+      const label=document.createElement('span');label.textContent=name(id);
+      card.append(stage,label);
+      card.onclick=()=>{if(id===subStyleValue)return;window.sessionCheckpoint?.();selectCaptionStyle(id);window.sessionCommit?.();};
+      grid.append(card);
+    }
+  }
+  const selectionChanged=window.captionSelectionChanged;
+  window.captionSelectionChanged=()=>{selectionChanged();shelf.hidden=!$('subEnable').checked;if(!shelf.hidden)renderShelf();window.editorRefresh?.();};
+  window.captionSelectionChanged();
 })();
