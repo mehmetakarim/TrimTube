@@ -57,13 +57,13 @@ async function main() {
     const plan=()=>({big:[{text:'Türkiye',startMs:1100,endMs:1800}],cuts:[1000,1750]});
     const headroom=plan();
     placeBigWords(headroom,preset,[{ms:800,bands:skull(0)},{ms:1000,bands:skull(4)},{ms:1200,bands:skull(6)}],0,2);
-    assert.deepEqual(headroom.big[0].masthead,{top:4,bottom:100*4/24+1,shotStartMs:1000});
+    assert.deepEqual(headroom.big[0].masthead,{top:4,bottom:100*4/24+7,shotStartMs:1000});
     assert.equal(headroom.big[0].endMs,1750);
     const close=plan();
-    placeBigWords(close,preset,[{ms:1200,bands:skull(1)}],0,2);
+    placeBigWords(close,preset,[{ms:1200,bands:skull(0)}],0,2);
     assert.ok(close.big[0].front && close.big[0].masthead.top===77);
     const low=plan();
-    placeBigWords(low,{...preset,position:{y:80}},[{ms:1200,bands:skull(1)}],0,2);
+    placeBigWords(low,{...preset,position:{y:80}},[{ms:1200,bands:skull(0)}],0,2);
     assert.ok(low.big[0].front && !low.big[0].masthead && preset.behind.skipFront);
   }
   checks.push('Cover and Outline preserve headroom across a shot and avoid stacking lowered captions');

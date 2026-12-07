@@ -132,7 +132,7 @@ async function sceneCuts({ffmpeg,run,source,start=0,duration,cancelled,joins=[]}
 
 async function personMatte({dir,source,seek,filters,offset,length,ffmpeg,python,captionTool,run,cancelled}) {
   const plate=path.join(dir,'matte-input.mp4'), mask=path.join(dir,'person.mkv');
-  const encoded=await run(ffmpeg,['-y',...seek,'-i',source,'-an','-vf',[...filters,'scale=320:-2','fps=30'].join(','),
+  const encoded=await run(ffmpeg,['-y',...seek,'-i',source,'-an','-vf',[...filters,'scale=540:-2','fps=30'].join(','),
     '-ss',String(offset),'-t',String(length),'-c:v','libx264','-preset','ultrafast',plate],()=>{},dir);
   if(cancelled())return null;
   if(encoded.code!==0)throw Error('Kişi maskelemesi için kadraj hazırlanamadı.');
@@ -156,6 +156,7 @@ function seedBehindWord(captions,style,options,start,duration) {
   captions.big=[...big.filter(word=>word.endMs<=page.startMs || word.startMs>=endMs),{text,startMs:page.startMs,endMs}].sort((a,b)=>a.startMs-b.startMs);
 }
 
+const HEAD_OVERLAP=7;
 // Evaluate the exact cropped plate that will be composited, within each word's shot.
 function placeBigWords(captions,style,samples,start,duration) {
   const begin=start*1000,end=(start+duration)*1000;
@@ -178,7 +179,9 @@ function placeBigWords(captions,style,samples,start,duration) {
         return row<0?null:100*row/bands.length;
       }).filter(top=>top!==null);
       const ceiling=4;
-      const floor=Math.min(...headTops)+1;
+      // The word reaches a little below the hairline so the head overlaps it,
+      // as on a magazine cover; it stops well above the face.
+      const floor=Math.min(...headTops)+HEAD_OVERLAP;
       if(headTops.length && floor-ceiling>=7){
         word.masthead={top:ceiling,bottom:Math.min(floor,32),shotStartMs:shotStart};
       } else if ((style.position?.y??68)>=73) {
