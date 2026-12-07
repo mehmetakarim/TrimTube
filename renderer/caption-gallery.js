@@ -1,5 +1,5 @@
 (() => {
-  const {catalog, legacy, get, settings, words, font, scaleAt} = CaptionStyles;
+  const {catalog, get, settings, words, font, scaleAt} = CaptionStyles;
   const featured = ['cover','outline','magazine','stack','rise','sticker','duo','editorial'].map(id=>'subtle-'+id);
   const ids = [...new Set([...featured,...Object.keys(catalog)])];
   const sample = {words:['Bir','hikâye','burada','başlıyor.'], active:1};
@@ -7,7 +7,6 @@
   const trigger = document.createElement('button');
   trigger.id = 'captionGalleryOpen';
   trigger.className = 'btn-ghost small';
-  $('subStyles').after(trigger);
   const dialog = document.createElement('dialog');
   dialog.id = 'captionGallery';
   dialog.setAttribute('aria-labelledby','captionGalleryTitle');
@@ -22,7 +21,7 @@
   document.body.append(dialog);
   const video = $('cgVideo');
   let chosen, appearance, range, events, transcriptWords, hasText, frame, revision=0, category='featured';
-  const name = id => get(id)?.label || legacy[id];
+  const name = id => get(id)?.label || '';
   let nativePlayer=null,nativeRevision=0,nativeTimer;
   function clearNative() {
     nativePlayer?.dispose(); nativePlayer=null;
@@ -58,7 +57,7 @@
       } catch { if(token===nativeRevision){clearNative();$('cgApplied').textContent='Yaklaşık önizleme · Subtle çizimi açılamadı';} }
     },160);
   }
-  const group = id => get(id)?.category || 'legacy';
+  const group = id => get(id)?.category;
   function paint(element,id,options,event,time=0) {
     const style=get(id);
     element.replaceChildren();
@@ -74,7 +73,7 @@
     element.style.setProperty('--cg-side',(style?.side || 8)+'%');
     element.style.setProperty('--cg-size',((style?.size || 4.5)*(options?.scale || 1))+'cqh');
     if (!event) return;
-    const parts=style ? words(id,options,event) : event.words.map((text,i)=>({text,active:id==='vurgulu'&&i===event.active}));
+    const parts=words(id,options,event);
     for (const [i, part] of parts.entries()) {
       if (i && style?.mode!=='stack') element.append(document.createTextNode(' '));
       const span=document.createElement('span');
@@ -97,10 +96,10 @@
     if (!hasText) {
       const active = video.paused ? sample.active : Math.floor(time/.55)%sample.words.length;
       const start = Math.floor(time/.55)*.55;
-      return chosen==='pop' ? {words:[sample.words[active]],active:0,start} : {...sample,active,start};
+      return {...sample,active,start};
     }
     const event=events.find(e=>e.start<=time && e.end>time);
-    return chosen==='pop' && event ? {...event,words:[event.words[event.active]]} : event;
+    return event;
   }
   function draw() {
     const t=Math.max(0,video.currentTime-(range?.start||0));

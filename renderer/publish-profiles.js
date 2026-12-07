@@ -11,8 +11,8 @@
       layouts: Object.fromEntries(['vertical','square','original'].filter(k => Number.isFinite(p.layouts?.[k]?.bottom) && Number.isFinite(p.layouts?.[k]?.side)).map(k => [k, {bottom:bounded(p.layouts[k].bottom,5,45,24),side:bounded(p.layouts[k].side,3,30,18)}])),
       quality: ['best','1080','720'].includes(p.quality) ? p.quality : 'best',
       formats: (Array.isArray(p.formats) ? p.formats : []).filter(f => ['original','vertical','square','gif'].includes(f)),
-      appearance: CaptionStyles.settings(p.style,p.appearance),
-      style: CaptionStyles.get(p.style) || ['klasik','dolgun','kutulu','vurgulu','pop'].includes(p.style) ? p.style : 'klasik',
+      appearance: CaptionStyles.settings(CaptionStyles.resolve(p.style),p.appearance),
+      style: CaptionStyles.resolve(p.style),
       bottom: bounded(p.bottom,5,45,24), side: bounded(p.side,3,30,18),
       watermark: { enabled: !!p.watermark?.enabled, file: typeof p.watermark?.file === 'string' ? p.watermark.file : null, position: ['sag-ust','sol-ust','sag-alt','sol-alt'].includes(p.watermark?.position) ? p.watermark.position : 'sag-ust', size: bounded(p.watermark?.size,4,20,9) },
       seconds: [3,5,10].includes(+p.seconds) ? +p.seconds : 3

@@ -30,15 +30,6 @@
 #trackPreviewRow { flex-wrap: wrap; padding: 12px 0 0; border-top: 1px solid var(--hairline); }
 #trackPreviewBtn { flex: 1; background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 #trackMode .seg { font-size: var(--fs-sm); }
-.subtitle-sample { margin-top: 12px; border-radius: 8px; background: #0e0d0d; color: white; padding: 10px; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-.subtitle-sample small { font-size: 9px; color: #a19a91; }
-.subtitle-sample > span { font-size: 14px; font-weight: 600; }
-.subtitle-sample[data-style="kutulu"] > span { background: #343b46; padding: 4px 6px; border-radius: 3px; }
-.subtitle-sample[data-style="dolgun"] > span { font-weight: 900; text-shadow: 1px 2px #000; }
-.subtitle-sample[data-style="vurgulu"] b { color: #f3d256; }
-.subtitle-sample[data-style="pop"] > span { font-size: 17px; font-weight: 800; }
-#subStyles { flex-wrap: wrap; }
-#subStyles .seg { min-width: 62px; }
 .tp-assessment { display: flex; flex-direction: column; gap: 5px; padding: 12px 18px; border-top: 1px solid var(--border); font-size: var(--fs-sm); line-height: 1.6; color: var(--muted); }
 .tp-assessment strong { color: var(--text); }
 .tp-source-box { aspect-ratio: 16 / 9; flex: none; }

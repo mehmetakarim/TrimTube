@@ -862,9 +862,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 .seg:disabled { opacity: 0.4; }
 
 .sub-styles { margin-top: 8px; }
-/* 5 stilli satırlar (Faz 16: + Vurgulu/Pop) dar panelde taşarsa alt satıra sarar */
-#subStyles, #mdSubStyleSeg { flex-wrap: wrap; }
-#subStyles .seg, #mdSubStyleSeg .seg { flex: 1 1 30%; min-width: 30%; }
+.md-sub-style { display: grid; gap: 6px; }
+.md-sub-style select { width: 100%; }
 
 /* B-Roll öneri satırındaki küçük stok görseli (Faz 16-B) */
 .br-thumb {

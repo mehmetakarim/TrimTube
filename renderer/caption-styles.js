@@ -43,7 +43,9 @@
     "subtle-title": {"label": "Title", "category": "editorial", "size": 5.2, "case": "sentence", "accent": "#FFC94D", "y": 17, "mode": "line", "serif": false, "mono": false, "strong": false, "behind": false, "motion": "rise", "color": "#FDFEFE", "typeface": {"file": "Inter-SemiBold.ttf", "family": "Inter SemiBold", "css": "TT Inter-SemiBold", "italic": false, "bold": true}, "highlightFace": null, "description": null, "side": 8, "page": {"words": 4, "chars": 40, "gap": 0.45}, "fontScale": 1.22, "numericScale": 1.7, "shadow": true, "reveal": true, "semantic": false},
     "subtle-whisper": {"label": "Whisper", "category": "minimal", "size": 5.0, "case": "lower", "accent": "#FFFFFF", "y": 68, "mode": "line", "serif": false, "mono": false, "strong": true, "behind": false, "motion": "none", "color": "#F0D530", "typeface": {"file": "Inter-SemiBold.ttf", "family": "Inter SemiBold", "css": "TT Inter-SemiBold", "italic": false, "bold": true}, "highlightFace": {"file": "Inter-Bold.ttf", "family": "Inter", "css": "TT Inter-Bold", "italic": false, "bold": true}, "description": null, "side": 7, "page": {"words": 4, "chars": 22, "gap": 0.35}, "fontScale": 1.22, "numericScale": 1.7, "shadow": true, "reveal": true, "semantic": true}
   };
-  const legacy = { klasik:'Klasik', kutulu:'Kutulu', dolgun:'Dolgun', vurgulu:'Vurgulu', pop:'Pop' };
+  // Kaldırılan eski stillerle kaydedilmiş proje, profil ve kuyruk işleri en yakın stile çevrilir.
+  const replaced = { klasik:'subtle-quiet', kutulu:'subtle-chip', dolgun:'subtle-impact', vurgulu:'subtle-highlighter', pop:'subtle-punch' };
+  const resolve = id => Object.hasOwn(catalog,id) ? id : Object.hasOwn(replaced,id) ? replaced[id] : 'subtle-magazine';
   const get = id => Object.hasOwn(catalog,id) ? catalog[id] : null;
   const clamp = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
   function settings(id, input = {}) {
@@ -98,5 +100,5 @@
   }
   const font = style => style.typeface?.css || 'Arial';
   const scaleAt = (style, elapsed) => style.motion === 'none' ? 1 : (style.motion === 'pop' ? .76 : .92) + (style.motion === 'pop' ? .24 : .08) * Math.max(0,Math.min(1,elapsed/.12));
-  return { defaultId: 'subtle-magazine', catalog, legacy, get, settings, words, events, font, scaleAt };
+  return { defaultId: 'subtle-magazine', catalog, replaced, resolve, get, settings, words, events, font, scaleAt };
 });

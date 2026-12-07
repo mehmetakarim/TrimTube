@@ -71,7 +71,8 @@ for (const [, channel] of fs.readFileSync(path.join(root, 'preload.js'), 'utf8')
     if (channel === 'caption-style-preview') {
       // Gerçek hazırlama Python ve FFmpeg ister; arayüz testi için aynı biçimde küçük bir yanıt yeter.
       const id = String(data?.id || '').replace(/^subtle-/, ''), file = path.join(root, 'renderer/subtle-engine/styles', id + '.json');
-      if (!fs.existsSync(file) || !Array.isArray(data.words)) return null;
+      // Yalnızca stil kartlarının örnek isteği yanıtlanır; kontrol masası gerçek hazırlama olmadan yaklaşık önizlemeye düşer.
+      if (!fs.existsSync(file) || !Array.isArray(data.words) || data.source || data.duration !== 1.5) return null;
       const durationMs = Math.round(data.duration * 1000);
       return { style: JSON.parse(fs.readFileSync(file, 'utf8')), captions: { version: 1, style: id, video: { width: 360, height: 640, fps: 30, durationMs },
         pages: [{ startMs: 0, endMs: durationMs, words: data.words.slice(0, 6).map((w, i) => ({ text: w.word, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000), line: 0, emphasis: i === 1 })) }] } };
@@ -176,8 +177,8 @@ app.whenReady().then(async () => {
   await screenshot('tracking-preview');
   await run(`closeTrackModal(); $('toolTab-subtitle').click(); subAllLangs={manual:['en'],auto:['tr','en']}; subPick=pickSubtitle({autoLangs:['en','tr']}); window.editorSubtitleSources(); $('subEnable').click()`);
   await check('Turkish automatic subtitle gets preferred', `subPick.lang==='tr' && $('subtitleSource').value==='auto:tr'`);
-  await run(`$('subtitleSource').value='whisper'; $('subtitleSource').dispatchEvent(new Event('change')); selectCaptionStyle('vurgulu'); $('trackMotion').value='calm'`);
-  await check('Subtitle source and animated sample update together', `buildOpts().error.includes('Altyazı') && subPick.source==='whisper' && $('subtitleSample').hidden && !$('subModels').classList.contains('hidden')`);
+  await run(`$('subtitleSource').value='whisper'; $('subtitleSource').dispatchEvent(new Event('change')); selectCaptionStyle('subtle-magazine'); $('trackMotion').value='calm'`);
+  await check('Subtitle source and animated sample update together', `buildOpts().error.includes('Altyazı') && subPick.source==='whisper' && !$('subModels').classList.contains('hidden')`);
   await screenshot('tools-subtitles');
   await run(`$('subEnable').checked=false; $('subEnable').dispatchEvent(new Event('change'))`);
   await check('One-click subtitle preparation is offered with the switch off', `!$('reviewGenerate').hidden && !$('reviewGenerate').disabled && !$('subtitleAdvanced').open`);
@@ -229,18 +230,19 @@ app.whenReady().then(async () => {
   await check('Clear selection disables append without editing subtitles', `$('reviewCutAdd').disabled && !document.querySelector('[data-cut]:checked') && reviewProject().doc.approved`);
 
   await delay(100);
-  await check('Subtitle shown over output with platform safety check', `$('reviewCaption').textContent.includes('Düzeltilmiş') && $('reviewSafety').textContent.includes('taşmıyor')`);
+  await check('Subtitle shown over output with platform safety check', `$('reviewCaption').textContent.toLocaleLowerCase('tr').includes('düzeltilmiş') && $('reviewSafety').textContent.includes('taşmıyor')`);
   await screenshot('review-desk');
-  await check('Highlighted style shows the active word in yellow', `$('reviewCaption').dataset.style==='vurgulu' && $('reviewCaption').querySelector('.review-word-active')?.textContent==='Düzeltilmiş' && getComputedStyle($('reviewCaption').querySelector('.review-word-active')).color==='rgb(255, 229, 0)'`);
+  await check('Review preview draws the selected Subtle style', `$('reviewCaption').dataset.style==='subtle-magazine' && $('reviewStyle').value==='subtle-magazine'`);
   await run(`$('tpVideo').currentTime=1.2`); await delay(100);
-  await check('Highlight follows shared word timing while scrubbing', `$('reviewCaption').querySelector('.review-word-active')?.textContent==='Türkçe'`);
+  await check('Preview follows shared word timing while scrubbing', `$('reviewCaption').textContent.toLocaleLowerCase('tr').includes('türkçe')`);
   await screenshot('review-highlight');
-  for (const style of ['klasik','kutulu','dolgun','pop','vurgulu']) {
-    await run(`selectCaptionStyle('${style}'); $('tpVideo').currentTime=.2`); await delay(80);
-    await check(`Review style ${style} updates preview and export`, `subStyleValue==='${style}' && $('reviewCaption').dataset.style==='${style}' && buildOpts().opts.subtitle.style==='${style}'`);
-    if (style==='pop') { await check('Pop preview displays a single animated word', `$('reviewCaption').children.length===1 && $('reviewCaption').textContent==='Düzeltilmiş' && $('reviewCaption').style.transform.startsWith('scale(')`); await screenshot('review-pop'); }
-    if (style==='kutulu') await check('Boxed preview has a background', `getComputedStyle($('reviewCaption')).backgroundColor!=='rgba(0, 0, 0, 0)'`);
+  // Kaldırılan eski stil kimlikleri en yakın Subtle stiline çevrilir; önizleme ve dışa aktarma aynı kimliği kullanır.
+  for (const [old, style] of Object.entries({klasik:'subtle-quiet',kutulu:'subtle-chip',dolgun:'subtle-impact',pop:'subtle-punch',vurgulu:'subtle-highlighter'})) {
+    await run(`selectCaptionStyle('${old}'); $('tpVideo').currentTime=.2`); await delay(80);
+    await check(`Retired style ${old} resolves to ${style} in preview and export`, `subStyleValue==='${style}' && $('reviewCaption').dataset.style==='${style}' && buildOpts().opts.subtitle.style==='${style}'`);
+    if (old==='pop') await screenshot('review-pop');
   }
+  await check('No retired caption style is offered anywhere', `!document.querySelector('[data-substyle],[data-md-substyle]') && [...$('mdSubStyle').options].length===Object.keys(CaptionStyles.catalog).length && [...$('mdSubStyle').options].every(o=>CaptionStyles.get(o.value))`);
   await run(`$('tpVideo').currentTime=0`);
 
   await run(`$('reviewCues').querySelector('[data-end]').value=99; $('reviewCues').querySelector('[data-end]').dispatchEvent(new Event('input',{bubbles:true})); $('reviewSave').click()`);
@@ -478,7 +480,7 @@ app.whenReady().then(async () => {
   await run(`$('captionGalleryLibrary').click(); document.querySelector('#cgFilters [data-category=all]').click()`);
   await check('Library compares all presets on one first frame', `$('cgCards').children.length===39 && $('cgCards').querySelectorAll('img').length===39 && new Set([...$('cgCards').querySelectorAll('img')].map(x=>x.src)).size===1`);
   await screenshot('caption-library');
-  await run(`[...$('cgCards').children].find(card=>card.querySelector('strong').textContent==='Magazine').click(); $('cgAccent').value='#fe5342'; $('cgAccent').dispatchEvent(new Event('input')); $('cgApply').click(); window.galleryProject=buildProject(); selectCaptionStyle('klasik'); applyProjectSettings(galleryProject,true)`);
+  await run(`[...$('cgCards').children].find(card=>card.querySelector('strong').textContent==='Magazine').click(); $('cgAccent').value='#fe5342'; $('cgAccent').dispatchEvent(new Event('input')); $('cgApply').click(); window.galleryProject=buildProject(); selectCaptionStyle('subtle-quiet'); applyProjectSettings(galleryProject,true)`);
   await check('Glide uses fixed keyword emphasis and original script font', `(()=>{const style=CaptionStyles.get('subtle-glide'); const words=CaptionStyles.words('subtle-glide',null,{words:['bu','hikâyemiz'],active:0}); return style.highlightFace.file==='PinyonScript-Regular.ttf' && words[1].active && words[1].scale===3.1 && !words[0].active;})()`);
   await check('Gallery selection and appearance survive project restore', `!$('captionGallery').open && subStyleValue==='subtle-magazine' && captionAppearance.accent==='#fe5342'`);
   const presets = Object.fromEntries(fs.readdirSync(path.join(root,'renderer/subtle-engine/styles')).map(file=>[file.slice(0,-5),JSON.parse(fs.readFileSync(path.join(root,'renderer/subtle-engine/styles',file),'utf8'))]));

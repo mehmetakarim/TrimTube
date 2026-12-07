@@ -152,8 +152,6 @@
     $('preview').classList.toggle('picking-person', picking);
     $('trackPreviewBtn').disabled = !on || !previewUrl || queueRunning;
     $('subtitleSourceControls').classList.toggle('hidden', unavailable);
-    $('subtitleSample').classList.toggle('hidden', unavailable || !$('subEnable').checked);
-    $('subtitleSample').hidden = true;
     $('titleTiming').classList.toggle('hidden', !$('titleEnable').checked);
     $('titleCount').textContent = `${$('titleText').value.length} / 80 karakter`;
     $('wmSizeLabel').textContent = `%${$('wmSize').value}`;

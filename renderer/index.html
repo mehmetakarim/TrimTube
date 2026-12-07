@@ -430,12 +430,10 @@
             <button id="mdVoiceReload" class="btn-ghost small hidden">Yenile</button>
           </div>
           <label class="cmp-check"><input type="checkbox" id="mdSubCheck"> Altyazı ekle <span class="cmp-check-sub">(Reels/TikTok/Shorts güvenli alanlarına taşmaz)</span></label>
-          <div class="segmented sub-styles hidden" id="mdSubStyleSeg">
-            <button class="seg" data-md-substyle="klasik">Klasik</button>
-            <button class="seg active" data-md-substyle="kutulu">Kutulu</button>
-            <button class="seg" data-md-substyle="dolgun">Dolgun</button>
-            <button class="seg" data-md-substyle="vurgulu">Vurgulu</button>
-            <button class="seg" data-md-substyle="pop">Pop</button>
+          <div id="mdSubStyleRow" class="md-sub-style hidden">
+            <label class="label" for="mdSubStyle">Altyazı stili</label>
+            <select id="mdSubStyle" aria-describedby="mdSubStyleNote"></select>
+            <span id="mdSubStyleNote" class="cmp-check-sub">Kurgu masasındaki stillerle aynı. "Kişi arkası" stillerde büyük kelime öne çizilir.</span>
           </div>
           <div class="setting-note ai-note-left">Google seslendirmesi mevcut Gemini anahtarınla çalışır (ek üyelik gerekmez); ElevenLabs için Ayarlar'da anahtar gerekir. İlk kullanımda ses tanıma modeli indirilir; uzun bölümlerde çözümleme dakikalar sürebilir.</div>
         </div>
@@ -1073,8 +1071,6 @@
             </label>
           </div>
           <div id="subtitleSourceControls" class="tool-controls hidden"><label class="label" for="subtitleSource">Altyazı kaynağı</label><div class="select-wrap"><select id="subtitleSource"></select></div></div>
-          <div id="subtitleSample" class="subtitle-sample hidden"><small>Stil örneği · gerçek transkript değil</small><span>Hikâyenin <b>başladığı</b> an.</span></div>
-          <div id="subStyles" hidden></div>
           <div id="subAnimHint" class="track-hint hidden">YouTube altyazısında kelime zamanları tahmini olabilir. Whisper konuşma zamanlarını ölçer.</div>
           <!-- Yalnızca Whisper (otomatik oluşturma) kaynağında görünür -->
           <div id="subModels" class="segmented sub-styles hidden">

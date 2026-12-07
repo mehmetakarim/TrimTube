@@ -1071,14 +1071,8 @@ ipcMain.handle('project-ask-mode', async () => {
 });
 
 // --- Altyazı gömme ---
-// Stiller libass force_style ile uygulanır; üçü de gerçek 1080x1920 çıktı
-// üzerinde görsel olarak doğrulandı. FontSize/MarginV değerleri libass'ın
-// varsayılan PlayRes (384x288) ölçeğindedir, çıktı boyutuna otomatik ölçeklenir.
-const SUBTITLE_STYLES = {
-  klasik: 'FontName=Arial,Bold=1,FontSize=13,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=1.5,Shadow=0.5',
-  kutulu: 'FontName=Arial,Bold=1,FontSize=13,PrimaryColour=&H00FFFFFF,BorderStyle=4,BackColour=&HA0000000,Outline=0,Shadow=0',
-  dolgun: 'FontName=Arial Black,Bold=1,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2.8,Shadow=0'
-};
+// Altyazılar tek yoldan çizilir: Subtle motoru saydam bir katman üretir, FFmpeg
+// bu katmanı videonun üzerine bindirir (bkz. subtle-overlay.js).
 
 // SRT'yi kesim penceresine kaydırır: pencere dışındaki bloklar atılır,
 // kalanların zamanı klip başlangıcına göre sıfırlanır.
@@ -1343,11 +1337,9 @@ Dialogue: 0,0:00:00.00,${end},Baslik,,0,0,0,,${safe}
   return 'title.ass'; // cwd=tmpDir ile göreli kullanılacak
 }
 
-// --- Faz 16-A: Kelime bazlı animasyonlu altyazı ---
-// İki stil: 'vurgulu' (grup ekranda, konuşulan kelime sarıya dönüp büyür) ve
-// 'pop' (kelimeler tek tek belirir). Kelime zamanları Whisper'dan (kusursuz)
-// veya YouTube SRT bloklarının uzunluk-orantılı bölünmesinden (tahmini) gelir.
-const ANIMATED_SUB_STYLES = new Set(['vurgulu', 'pop']);
+// --- Kelime çizelgesi ---
+// Kelime zamanları Whisper'dan (ölçülmüş) veya altyazı bloklarının
+// uzunluk-orantılı bölünmesinden (tahmini) gelir.
 
 // Klip-göreli SRT içeriğini kelime çizelgesine çevirir: her bloğun süresi
 // kelimelere uzunluk-orantılı paylaştırılır (kelime ağırlığı = harf + sabit —
@@ -1369,109 +1361,6 @@ function srtToWords(content) {
 // ASS metin kaçışı: süslü parantez ve ters bölü stil etiketi başlatır
 function assEscape(s) {
   return String(s).replace(/\\/g, '').replace(/[{}]/g, '');
-}
-
-// Animasyonlu altyazı ASS dosyası üretir; dosya adı cwd=tmpDir ile göreli
-// kullanılır. marginV, format tanımlarındaki libass PlayRes(288) ölçeğinden
-// gerçek çıktı yüksekliğine ölçeklenir (ASS'ın PlayRes'i = çıktı boyutu).
-function writeGalleryAss(dir, words, id, appearance, dims, layout, filename) {
-  const style = CaptionStyles.get(id), options = CaptionStyles.settings(id, appearance);
-  const bgr = color => color.slice(5,7) + color.slice(3,5) + color.slice(1,3);
-  const primary = bgr(style.color || '#ffffff');
-  const background = style.fill ? '00' + bgr(style.fill) : '70000000';
-  const stamp = t => ReviewData.stamp(t).replace(/,(\d{2})\d$/, '.$1');
-  const width = Math.round(dims.w * (layout?.side ?? style.side) / 100);
-  const position = layout?.bottom == null ? options.position : 100 - layout.bottom;
-  const fontSize = Math.round(dims.h * style.size * options.scale / 100);
-  const face = style.typeface || {family:'Arial'};
-  const highlight = style.highlightFace;
-  const weight = f => f.bold ? 1 : 0;
-  const italic = f => f.italic ? 1 : 0;
-  const fontTags = f => `\\fn${f.family}\\b${weight(f)}\\i${italic(f)}`;
-  const fontDir = path.join(dir,'caption-fonts');
-  fs.mkdirSync(fontDir,{recursive:true});
-  for (const entry of [face,highlight,style.numberFace]) {
-    if (entry?.file) fs.copyFileSync(path.join(__dirname,'renderer','caption-fonts',entry.file),path.join(fontDir,entry.file));
-  }
-  const border = style.mode === 'box' ? 3 : 1;
-  const outline = border === 3 ? Math.max(2, Math.round(fontSize*.13)) : Math.max(1, Math.round(fontSize*.055));
-  const events = CaptionStyles.events(ReviewData,words,id).map(event => {
-    const scale = Math.round(CaptionStyles.scaleAt(style,0)*100);
-    const motion = scale === 100 ? '' : `\\fscx${scale}\\fscy${scale}\\t(0,120,\\fscx100\\fscy100)`;
-    const placement = `{\\pos(${Math.round(dims.w/2)},${Math.round(dims.h*position/100)})${motion}}`;
-    const text = CaptionStyles.words(id,options,event).map((word,index) => {
-      if (id === 'subtle-glide') {
-        const offset = Math.max(0,Math.round((event.times[index]-event.start)*1000));
-        const size = Math.round(fontSize*(word.scale||1));
-        const startSize = word.active ? Math.max(1,Math.round(size*.1)) : size;
-        const fade = word.active ? 167 : 67;
-        const tint = word.active ? bgr(options.accent) : primary;
-        return `{${fontTags(word.face||face)}\\1c&H${tint}&\\fs${startSize}\\1a&HFF&\\t(${offset},${offset+fade},\\1a&H00&\\fs${size})}${assEscape(word.text)}`;
-      }
-      const selectedFace = word.face || face;
-      const size = Math.round(fontSize*(word.scale||1));
-      const tint = word.active ? bgr(options.accent) : primary;
-      const offset = Math.max(0,Math.round(((event.times?.[index]??event.start)-event.start)*1000));
-      const reveal = style.semantic && style.reveal ? `\\1a&HFF&\\t(${offset},${offset+67},\\1a&H00&)` : '';
-      return `{${fontTags(selectedFace)}\\1c&H${tint}&\\fs${size}${reveal}}${assEscape(word.text)}`;
-    }).join(style.mode === 'stack' ? '\\N' : ' ');
-    return `Dialogue: 0,${stamp(event.start)},${stamp(event.end)},Gallery,,0,0,0,,${placement}${text}`;
-  });
-  fs.writeFileSync(path.join(dir,filename), `[Script Info]
-ScriptType: v4.00+
-PlayResX: ${dims.w}
-PlayResY: ${dims.h}
-WrapStyle: 0
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
-Style: Gallery, ${face.family}, ${fontSize}, &H00${primary}, &H${border === 3 ? background : '28000000'}, &H${background}, ${face.bold ? -1 : 0}, ${border}, ${outline}, ${options.shadow ? Math.max(1, Math.round(fontSize*.08)) : 0}, 5, ${width}, ${width}, 0
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${events.join('\n')}
-`, 'utf8');
-  return filename;
-}
-
-function writeKaraokeAss(dir, words, styleName, dims, marginV288, fname, sidePercent = null) {
-  const fmtT = (sec) => {
-    const cs = Math.max(0, Math.round(sec * 100));
-    const h = Math.floor(cs / 360000);
-    const m = Math.floor((cs % 360000) / 6000);
-    const s = Math.floor((cs % 6000) / 100);
-    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
-  };
-  const marginV = Math.round((marginV288 / 288) * dims.h);
-  const isPop = styleName === 'pop';
-  const fontSize = Math.round(dims.h * (isPop ? 0.058 : 0.042));
-  const outline = Math.max(2, Math.round(dims.h * 0.004));
-  // Renkler ASS BGR: beyaz ana, sarı vurgu
-  const HIGHLIGHT = '\\1c&H00E5FF&';
-
-  const events = ReviewData.animationEvents(words, styleName).map(event => {
-    // A constant highlighted-word size keeps line wraps stable at transitions.
-    const text = isPop
-      ? `{\\fscx55\\fscy55\\t(0,90,\\fscx100,\\fscy100)}${assEscape(event.words[0])}`
-      : event.words.map((word, index) => index === event.active
-        ? `{${HIGHLIGHT}}${assEscape(word)}{\\r}` : assEscape(word)).join(' ');
-    return `Dialogue: 0,${fmtT(event.start)},${fmtT(event.end)},Anim,,0,0,0,,${text}`;
-  });
-
-  const ass = `[Script Info]
-ScriptType: v4.00+
-PlayResX: ${dims.w}
-PlayResY: ${dims.h}
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
-Style: Anim, Arial Black, ${fontSize}, &H00FFFFFF, &H00000000, &H00000000, 1, 1, ${outline}, 0, 2, ${sidePercent === null ? 60 : Math.round(dims.w * sidePercent / 100)}, ${sidePercent === null ? 60 : Math.round(dims.w * sidePercent / 100)}, ${marginV}
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${events.join('\n')}
-`;
-  const p = path.join(dir, fname);
-  fs.writeFileSync(p, ass, 'utf8');
-  return fname;
 }
 
 // Çıktı formatları: her biri ayrı bir dosya üretir. Kişi takibi yalnızca
@@ -1559,6 +1448,8 @@ async function exportMedia(e, opts, allocateSequenceDir) {
     catch (err) { return { ok: false, error: err.message }; }
   }
   if(opts.subtitle) opts.subtitle.words = ReviewData.alignedWords(ReviewData.parse(opts.subtitle.srt), opts.subtitle.words);
+  // Kaldırılan eski stillerle kaydedilmiş işler en yakın Subtle stiline çevrilir.
+  if(opts.subtitle) opts.subtitle.style = CaptionStyles.resolve(opts.subtitle.style);
   if (opts.framingPath && !ReviewData.pathValid(opts.framingPath, opts.trim ? toSec(opts.trim.end) - toSec(opts.trim.start) : opts.duration)) return { ok: false, error: 'Kaydedilen kadraj yolu geçersiz.' };
   let { url, id, title, folder, quality, trim, vertical, duration, track, trackPoint, subtitle } = opts;
   if (opts.sequence) {
@@ -1661,28 +1552,18 @@ async function exportMedia(e, opts, allocateSequenceDir) {
   const cleanupTmp = () => { if (tmpDir) { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} } };
 
   // Altyazı hazırsa format bazında MarginV ile filtre üretir (dikeyde daha yüksek konum)
-  let subStyleBase = null;   // klasik/kutulu/dolgun → SRT + force_style yolu
-  let subAnimWords = null;   // vurgulu/pop → kelime çizelgesi + ASS yolu (Faz 16-A)
+  let subAnimWords = null;   // kelime çizelgesi: Subtle katmanının girdisi
   if (wantSubs) {
     // Only reviewed text is accepted; export never transcribes or fetches again.
-    const content = subtitle.srt;
-    if (ANIMATED_SUB_STYLES.has(subtitle.style) || CaptionStyles.get(subtitle.style)) {
-      subAnimWords = subtitle.words?.length ? subtitle.words : srtToWords(content);
-      if (!subAnimWords.length) { cleanupTmp(); return { ok: false, error: 'Altyazı kelimeleri bulunamadı.' }; }
-    } else {
-      fs.writeFileSync(path.join(tmpDir, 'subs.srt'), content, 'utf8');
-      subStyleBase = SUBTITLE_STYLES[subtitle.style] || SUBTITLE_STYLES.klasik;
-    }
+    subAnimWords = subtitle.words?.length ? subtitle.words : srtToWords(subtitle.srt);
+    if (!subAnimWords.length) { cleanupTmp(); return { ok: false, error: 'Altyazı kelimeleri bulunamadı.' }; }
   }
   const subBottom = Math.max(5, Math.min(45, Number(subtitle?.bottom) || 19));
   const subSide = Math.max(3, Math.min(30, Number(subtitle?.side) || 8));
-  const subFilterFor = (bottom = subBottom, side = subSide) => subStyleBase
-    ? `subtitles=subs.srt:force_style='${subStyleBase},MarginV=${Math.round(bottom * 2.88)},MarginL=${Math.round(side * 3.84)},MarginR=${Math.round(side * 3.84)}'`
-    : '';
 
   // Ortak çıktı adı parçaları
   const baseSuffix = opts.sequence ? ' [kurgu]' : trim ? ` [${trim.start.replace(/:/g, '.')}-${trim.end.replace(/:/g, '.')}]` : '';
-  const subSuffix = (subStyleBase || subAnimWords) ? ` [${CaptionStyles.get(subtitle.style)?.label || (Object.hasOwn(CaptionStyles.legacy,subtitle.style) ? CaptionStyles.legacy[subtitle.style] : 'altyazılı')}]` : '';
+  const subSuffix = subAnimWords ? ` [${CaptionStyles.get(subtitle.style).label}]` : '';
   const brandSuffix = (watermark || titleText) ? ' [marka]' : '';
   const targetFor = (fmt, tracked) => {
     // GIF'e altyazı/marka uygulanmadığından adına da o etiketler girmez
@@ -1795,7 +1676,7 @@ async function exportMedia(e, opts, allocateSequenceDir) {
     // --- Format döngüsü: seçilen her format ayrı dosya üretir ---
     win.webContents.send('phase', 'convert');
     let cuts = [];
-    if (subAnimWords && CaptionStyles.get(subtitle.style)) {
+    if (subAnimWords) {
       win.webContents.send('log','Altyazı için sahne geçişleri bulunuyor…');
       let offset=0;
       const joins=(opts.sequence || []).slice(0,-1).map(clip=>(offset+=clip.end-clip.start));
@@ -1842,12 +1723,10 @@ async function exportMedia(e, opts, allocateSequenceDir) {
       } else if (def.vf) {
         baseParts.push(def.vf);
       }
-      // Animasyonlu stil: format başına ASS üretilir (PlayRes = çıktı boyutu,
-      // MarginV formata göre ölçekli); statik stiller SRT + force_style yolunda
       const layout = opts.publishLayouts?.[fmt];
       const bottom = Number.isFinite(layout?.bottom) ? Math.max(5,Math.min(45,layout.bottom)) : subBottom;
       const side = Number.isFinite(layout?.side) ? Math.max(3,Math.min(30,layout.side)) : subSide;
-      const nativeStyle = subAnimWords && CaptionStyles.get(subtitle.style);
+      const nativeStyle = !!subAnimWords;
       let overlayFile = null, behindFile = null, maskFile = null;
       if (nativeStyle) {
         const layers = await SubtleOverlay.render({
@@ -1863,11 +1742,6 @@ async function exportMedia(e, opts, allocateSequenceDir) {
         if (cancelRequested) { cleanupTmp(); return {ok:false,cancelled:true}; }
         if (!layers?.front) throw Error('Subtle altyazı katmanı oluşturulamadı.');
         overlayFile=layers.front; behindFile=layers.behind; maskFile=layers.behind?layers.mask:null;
-      } else {
-        const sf = subAnimWords
-          ? 'subtitles=' + writeKaraokeAss(tmpDir,subAnimWords,subtitle.style,outDims,bottom*2.88,`anim_${fmt}.ass`,side)
-          : subFilterFor(bottom,side);
-        if (sf) baseParts.push(sf);
       }
       if (titleText) writeTitleAss(tmpDir,titleText,outDims,Number(opts.titleSeconds)||3);
       if (titleText && !overlayFile) baseParts.push('subtitles=title.ass');
@@ -3088,9 +2962,9 @@ let moodProc = null;
 let moodCancelled = false;
 let moodAbort = null; // süren Gemini/TTS isteğinin iptali
 
-function runMoodProc(cmd, args, onLine, cwd) {
+function runMoodProc(cmd, args, onLine, cwd, env = procEnv) {
   return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { windowsHide: true, env: procEnv, cwd });
+    const proc = spawn(cmd, args, { windowsHide: true, env, cwd });
     moodProc = proc;
     const dec = new StringDecoder('utf8');
     let buf = '';
@@ -3342,7 +3216,7 @@ ipcMain.handle('mood-plan', async (e, { file, url, videoId, duration, mood, targ
 // narrItems: [{offset, dur}] — offset çıktı zaman çizelgesindeki saniye.
 // subFilter: varsa concat SONRASI görüntüye uygulanacak altyazı filtresi
 // (subtitles=subs.srt:… — cwd=tmpDir ile göreli ad; sendcmd/altyazı deseninin aynısı).
-function buildMoodFilterGraph(scenes, narrItems, subFilter) {
+function buildMoodFilterGraph(scenes, narrItems, captionInput = null) {
   const parts = [];
   const labels = [];
   scenes.forEach((s, i) => {
@@ -3351,8 +3225,8 @@ function buildMoodFilterGraph(scenes, narrItems, subFilter) {
     labels.push(`[v${i}][a${i}]`);
   });
   parts.push(`${labels.join('')}concat=n=${scenes.length}:v=1:a=1[vcat][ca]`);
-  // Altyazı her zaman zincirin sonunda: konum nihai kareye göre hesaplanır
-  parts.push(subFilter ? `[vcat]${subFilter}[outv]` : '[vcat]null[outv]');
+  // Altyazı katmanı her zaman zincirin sonunda: nihai karenin üzerine biner
+  parts.push(captionInput ? `[vcat][${captionInput}:v]overlay=eof_action=pass:repeatlast=0[outv]` : '[vcat]null[outv]');
   if (!narrItems.length) {
     parts.push('[ca]anull[outa]');
     return parts.join(';');
@@ -3401,7 +3275,6 @@ function buildSceneSrt(segments, scenes) {
 // (TikTok/Shorts/Reels — bkz. Safe Zone şablonları) güvenli alan KESİŞİMİ —
 // alt ~%22 açıklama şeridi (MarginV 66 ≈ %23) ve sağ ~%16 eylem sütunu
 // (MarginL/R 64 ≈ %17) dışında kalır; altyazı hiçbir platform arayüzüne taşmaz.
-const MOOD_SUB_MARGINS = 'MarginV=66,MarginL=64,MarginR=64';
 
 // Montaj için video dosyası arar: önbellekteki tam video (mp4). _ai_audio
 // yalnız-ses dosyası montaja yetmez (görüntü akışı yok) — bilinçli hariç.
@@ -3490,27 +3363,31 @@ ipcMain.handle('mood-render', async (e, { file, url, videoId, scenes, voiceId, t
     // (cache isabeti — yeniden üretim yok), sahne aralıklarına düşen satırlar
     // çıktı zaman çizelgesine kaydırılıp gömülür. Transkript alınamazsa montaj
     // altyazısız sürer (süs katmanı, akışı düşürmez).
-    let subFilter = null;
+    let captionFile = null;
     if (subtitle && trans) {
       const tr = await ensureTranscript({ videoId, url, localFile: file || null, ...trans }, runMoodProc, moodSend, () => moodCancelled);
       if (moodCancelled || tr.cancelled) { cleanup(); return { cancelled: true }; }
       if (tr.segments && tr.segments.length) {
-        const srt = buildSceneSrt(tr.segments, valid);
-        if (srt) {
-          if (ANIMATED_SUB_STYLES.has(subtitle.style)) {
-            // Faz 16-B: animasyonlu stiller Moodlar'da da — sahne-kaydırmalı SRT
-            // kelime çizelgesine çevrilir (segment bazlı orantısal tahmin; Moodlar
-            // transkriptinde kelime zamanı yok), ASS kaynak boyutunda üretilir.
-            // MarginV=66 (288 ölçeği) = MOOD_SUB_MARGINS'ın güvenli alan değeri.
-            const words = srtToWords(srt);
-            const dims = await probeDims(media);
-            if (words.length) {
-              subFilter = 'subtitles=' + writeKaraokeAss(tmpDir, words, subtitle.style, dims, 66, 'anim_mood.ass');
-            }
-          } else {
-            fs.writeFileSync(path.join(tmpDir, 'subs.srt'), srt, 'utf8');
-            const styleBase = SUBTITLE_STYLES[subtitle.style] || SUBTITLE_STYLES.kutulu;
-            subFilter = `subtitles=subs.srt:force_style='${styleBase},${MOOD_SUB_MARGINS}'`;
+        // Kurgu masasıyla aynı yol: sahne-kaydırmalı metin kelime çizelgesine
+        // çevrilir (bu transkriptte kelime zamanı yok, süre orantılı paylaşılır)
+        // ve Subtle katmanı kaynak boyutunda çizilir. Kişi maskesi kullanılmaz;
+        // "kişi arkası" stiller büyük kelimeyi öne çizer.
+        const words = srtToWords(buildSceneSrt(tr.segments, valid) || '');
+        if (words.length) {
+          moodSend({ stage: 'subtitle' });
+          let at = 0;
+          const cuts = valid.map(s => { const start = at; at += s.end - s.start; return Math.round(start * 1000); }).slice(1);
+          try {
+            const layers = await SubtleOverlay.render({
+              dir: path.join(tmpDir, 'subtle'), id: CaptionStyles.resolve(subtitle.style), appearance: subtitle.appearance,
+              words, dims: await probeDims(media), total: totalSec, cuts, python: resolvePython(), captionTool: CAPTION_TOOL,
+              ffmpeg: FFMPEG, run: runMoodProc, cancelled: () => moodCancelled, notify: () => {}
+            });
+            if (moodCancelled) { cleanup(); return { cancelled: true }; }
+            captionFile = layers?.front || null;
+          } catch (err) {
+            if (moodCancelled) { cleanup(); return { cancelled: true }; }
+            console.error('[mood] altyazı katmanı çizilemedi, altyazısız sürülüyor:', err.message);
           }
         }
       } else {
@@ -3519,7 +3396,7 @@ ipcMain.handle('mood-render', async (e, { file, url, videoId, scenes, voiceId, t
     }
 
     // 2) Render
-    const graph = buildMoodFilterGraph(valid, narrItems, subFilter);
+    const graph = buildMoodFilterGraph(valid, narrItems, captionFile ? narrItems.length + 1 : null);
     let speed = 0;
     const onLine = (line) => {
       const sp = line.match(/^speed=\s*([\d.]+)x/);
@@ -3538,6 +3415,7 @@ ipcMain.handle('mood-render', async (e, { file, url, videoId, scenes, voiceId, t
     const buildArgs = (hwaccel, venc) => [
       '-y', ...hwaccel, '-i', media,
       ...narrItems.flatMap(n => ['-i', n.file]),
+      ...(captionFile ? ['-i', captionFile] : []),
       '-filter_complex', graph, '-map', '[outv]', '-map', '[outa]',
       ...venc, '-c:a', 'aac', '-b:a', '192k',
       '-progress', 'pipe:1', '-nostats', target

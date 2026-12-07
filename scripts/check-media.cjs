@@ -27,7 +27,7 @@ const context = vm.createContext({
   Buffer, URL, setTimeout, clearTimeout, AbortController,
   fetch: () => { throw Error('Network is disabled in local media tests'); }
 });
-vm.runInContext(fs.readFileSync(path.join(root, 'main.js'), 'utf8') + '\nwin = {webContents:{send:(...args)=>globalThis.events.push(args)}}; getEncoder = async () => "libx264"; globalThis.galleryAss = writeGalleryAss; globalThis.titleAss = writeTitleAss; globalThis.karaokeAss = writeKaraokeAss; globalThis.subtitleWords = srtToWords; globalThis.generateTts = geminiTts; globalThis.generateText = geminiRequest;', Object.assign(context, { events }));
+vm.runInContext(fs.readFileSync(path.join(root, 'main.js'), 'utf8') + '\nwin = {webContents:{send:(...args)=>globalThis.events.push(args)}}; getEncoder = async () => "libx264"; globalThis.titleAss = writeTitleAss; globalThis.subtitleWords = srtToWords; globalThis.generateTts = geminiTts; globalThis.generateText = geminiRequest;', Object.assign(context, { events }));
 const invoke = (name, data) => handlers.get(name)({}, data);
 const checks = [];
 const base = { localFile: source, id: 'qa', title: 'Yerel test', folder: out, quality: 'best', formats: ['original'], duration: 2 };
@@ -100,19 +100,6 @@ async function main() {
   }
   assert.ok(accentPixels>20,'Selected accent must be visible on the black source');
   checks.push('Gallery style and chosen accent render into a real FFmpeg export');
-  const styles = require('../renderer/caption-styles');
-  const styleDir = path.join(out,'catalog-render'); fs.mkdirSync(styleDir,{recursive:true});
-  const timed = [
-    {word:'Kısa',start:0,end:.4,cue:0},{word:'hikâyemiz',start:.4,end:.8,cue:0},
-    {word:'2026',start:.8,end:1.2,cue:0},{word:'yılında',start:1.2,end:2,cue:0}
-  ];
-  for (const id of Object.keys(styles.catalog)) {
-    context.galleryAss(styleDir,timed,id,null,{w:288,h:512},null,'style.ass');
-    const r=spawnSync(ffmpeg,['-v','error','-f','lavfi','-i','color=black:s=288x512:d=2','-vf','subtitles=style.ass:fontsdir=caption-fonts','-ss','1.5','-frames:v','1','-pix_fmt','gray','-f','rawvideo','pipe:1'],{cwd:styleDir,windowsHide:true});
-    assert.equal(r.status,0,id+': '+r.stderr.toString());
-    assert.ok(r.stdout.some(p=>p>60),id+' must render visible text');
-  }
-  checks.push('All 39 caption styles render visible output using bundled fonts');
   const previewId = 'DzcGTWtLeiA';
   const previewDir = path.join(userData, 'cache', 'youtube-previews-v1');
   fs.mkdirSync(previewDir, { recursive: true });
@@ -161,7 +148,7 @@ async function main() {
   assert.ok(proofPixel[0]>180 && proofPixel[2]<60);assert.equal(proof.duration,.5);
   await invoke('output-proof-cleanup',proof.id);assert.ok(!fs.existsSync(proofPath));checks.push('Real proof uses output timeline order and removes its temporary video');
   assert.ok((await invoke('output-proof',{opts:base,start:2,format:'original'})).error);checks.push('Out-of-range proof stops before rendering');
-  const remapped = await invoke('download', { ...base, title: 'Kurgu altyazı kadraj', sequence, formats: ['vertical'], framingPath: [{ t: 0, x: 0 }, { t: 1, x: .5 }], subtitle: { source: 'edited', style: 'vurgulu', srt: '1\n00:00:00,000 --> 00:00:01,000\nİlk sahne\n\n2\n00:00:01,000 --> 00:00:02,000\nSon sahne\n' } });
+  const remapped = await invoke('download', { ...base, title: 'Kurgu altyazı kadraj', sequence, formats: ['vertical'], framingPath: [{ t: 0, x: 0 }, { t: 1, x: .5 }], subtitle: { source: 'edited', style: 'subtle-highlighter', srt: '1\n00:00:00,000 --> 00:00:01,000\nİlk sahne\n\n2\n00:00:01,000 --> 00:00:02,000\nSon sahne\n' } });
   assert.ok(remapped.ok, remapped.error); checks.push('Timeline remaps approved subtitle and camera events into a real vertical export');
   const originalPush = events.push;
   let cancelled = false;
@@ -183,9 +170,9 @@ async function main() {
   assert.match(probe.stderr, /Audio: mp3/); assert.doesNotMatch(probe.stderr, /Video:/);
   checks.push('Untrimmed local source produces actual MP3');
   fs.writeFileSync(path.join(userData, 'cache/qa_sub_tr.srt'), '1\n00:00:00,000 --> 00:00:02,000\nTürkçe altyazı: çığ, öykü, şarkı.\n');
-  const branded = await invoke('download', { ...base, title: 'Markalı test', subtitle: { source: 'edited', srt: fs.readFileSync(path.join(userData, 'cache/qa_sub_tr.srt'), 'utf8'), style: 'kutulu' }, watermark: { file: path.join(root, 'assets/icon.png'), position: 'sag-ust', size: 12 }, titleText: 'Başlangıç {\\pos(0,0)}', titleSeconds: 5 });
+  const branded = await invoke('download', { ...base, title: 'Markalı test', subtitle: { source: 'edited', srt: fs.readFileSync(path.join(userData, 'cache/qa_sub_tr.srt'), 'utf8'), style: 'subtle-chip' }, watermark: { file: path.join(root, 'assets/icon.png'), position: 'sag-ust', size: 12 }, titleText: 'Başlangıç {\\pos(0,0)}', titleSeconds: 5 });
   assert.ok(branded.ok, branded.error); checks.push('Subtitle, logo sizing and title render together');
-  const brandedProof=await invoke('output-proof',{opts:{...base,subtitle:{source:'edited',srt:fs.readFileSync(path.join(userData,'cache/qa_sub_tr.srt'),'utf8'),style:'kutulu'},watermark:{file:path.join(root,'assets/icon.png'),position:'sag-ust',size:12},titleText:'Başlangıç {\\pos(0,0)}',titleSeconds:5},start:.5,format:'original'});
+  const brandedProof=await invoke('output-proof',{opts:{...base,subtitle:{source:'edited',srt:fs.readFileSync(path.join(userData,'cache/qa_sub_tr.srt'),'utf8'),style:'subtle-chip'},watermark:{file:path.join(root,'assets/icon.png'),position:'sag-ust',size:12},titleText:'Başlangıç {\\pos(0,0)}',titleSeconds:5},start:.5,format:'original'});
   assert.ok(brandedProof.url,brandedProof.error);
   const sampleFrame=(file,start)=>spawnSync(ffmpeg,['-ss',String(start),'-i',file,'-vf','scale=64:36','-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],{windowsHide:true}).stdout;
   const expected=sampleFrame(branded.files[0],.5),actual=sampleFrame(require('url').fileURLToPath(brandedProof.url),0);
@@ -194,7 +181,7 @@ async function main() {
   await invoke('output-proof-cleanup',brandedProof.id);checks.push('Proof pixels agree with subtitle, logo and title in actual full export');
   ff(['-i', branded.files[0], '-frames:v', '1', path.join(out, 'branded.png')]);
   const packageOptions = {enabled:true,title:'Yayın başlığı',description:'Türkçe açıklama',coverTime:.2,srt:true};
-  const packageSub = {source:'edited',style:'klasik',srt:'1\n00:00:00,000 --> 00:00:00,500\nİlk\n\n2\n00:00:01,000 --> 00:00:01,500\nİkinci\n'};
+  const packageSub = {source:'edited',style:'subtle-quiet',srt:'1\n00:00:00,000 --> 00:00:00,500\nİlk\n\n2\n00:00:01,000 --> 00:00:01,500\nİkinci\n'};
   const packaged = await invoke('download',{...base,title:'Paket testi',subtitle:packageSub,sequence:[{start:1,end:1.5},{start:0,end:.5}],publishPackage:packageOptions,publishLayouts:{original:{bottom:40,side:20}}});
   assert.ok(packaged.ok,packaged.error);
   const sidecar = fs.readFileSync(packaged.files.find(f=>f.endsWith('.srt')),'utf8');
@@ -225,7 +212,7 @@ async function main() {
   assert.match(ass, /0:00:10.00/); assert.ok(!ass.includes('{\\pos'));
   checks.push('Title timing and ASS escape are safe');
   fs.writeFileSync(path.join(userData, 'cache/qa_sub_tr.srt'), '');
-  const empty = await invoke('download', { ...base, subtitle: { source: 'edited', srt: '', style: 'klasik' } });
+  const empty = await invoke('download', { ...base, subtitle: { source: 'edited', srt: '', style: 'subtle-quiet' } });
   assert.equal(empty.ok, false); assert.match(empty.error, /altyazı bulunamadı/);
   checks.push('Empty subtitles stop export instead of disappearing silently');
   const logo = await invoke('download', { ...base, watermark: { file: path.join(out, 'missing.png') } });
@@ -253,26 +240,22 @@ async function main() {
   assert.equal(whisperReview.words[0].start,.1);assert.equal(whisperReview.words[1].start,.5);assert.ok(!whisperReview.words[0].estimated);checks.push('Whisper review returns acoustic word times instead of estimating them');
   const manual = await invoke('track-preview', { localFile: source, start: 0, duration: 2, tracking: false });
   assert.ok(manual.path.length === 1, manual.error); await invoke('track-preview-cleanup'); checks.push('Subtitle review works without person detection');
-  const edited = await invoke('download', { ...base, title: 'Onaylı kurgu', formats: ['vertical'], framingPath: [{ t: 0, x: 0 }, { t: 1, x: .65 }], subtitle: { source: 'edited', srt: reviewSrt, style: 'kutulu', bottom: 26, side: 18 } });
+  const edited = await invoke('download', { ...base, title: 'Onaylı kurgu', formats: ['vertical'], framingPath: [{ t: 0, x: 0 }, { t: 1, x: .65 }], subtitle: { source: 'edited', srt: reviewSrt, style: 'subtle-chip', bottom: 26, side: 18 } });
   assert.ok(edited.ok, edited.error); ff(['-i', edited.files[0], '-frames:v', '1', path.join(out, 'reviewed.png')]); checks.push('Approved subtitles and saved camera path render without regeneration');
+  // Eski kimlikle kuyruğa alınmış bir iş, karşılığı olan Subtle stiliyle dışa aktarılır.
   const animated = await invoke('download', { ...base, title: 'Onaylı animasyon', subtitle: { source: 'edited', srt: reviewSrt, style: 'vurgulu', bottom: 26, side: 18 } });
-  assert.ok(animated.ok, animated.error); checks.push('Edited text also renders in animated style');
+  assert.ok(animated.ok, animated.error); assert.ok(animated.files[0].includes('[Highlighter]'), animated.files[0]);
+  const styleMap = require('../renderer/caption-styles');
+  assert.deepEqual(['klasik','kutulu','dolgun','vurgulu','pop','yok'].map(styleMap.resolve), ['subtle-quiet','subtle-chip','subtle-impact','subtle-highlighter','subtle-punch','subtle-magazine']);
+  checks.push('A job queued with a retired style exports with its mapped Subtle style');
   const unreviewed = await invoke('download', { ...base, subtitle: { source: 'whisper', model: 'small' } });
   assert.equal(unreviewed.ok, false); assert.match(unreviewed.error, /onaylayın/); checks.push('Export rejects unreviewed legacy queue subtitles');
   const boundaryText = '1\n00:00:00,000 --> 00:00:02,000\nbir iki üç dört beş altı yedi sekiz\n';
-  for (const style of ['vurgulu', 'pop']) {
-    context.karaokeAss(assDir, context.subtitleWords(boundaryText), style, {w:1080,h:1920}, 70, `boundary-${style}.ass`, 18);
-    const content = fs.readFileSync(path.join(assDir, `boundary-${style}.ass`), 'utf8');
-    const events = content.split('\n').filter(line => line.startsWith('Dialogue:')).map(line => line.split(','));
-    const seconds = t => t.split(':').reduce((value, part) => value * 60 + +part, 0);
-    events.forEach((event, i) => { assert.ok(seconds(event[2]) > seconds(event[1])); if (i) assert.ok(seconds(events[i-1][2]) <= seconds(event[1])); });
-    assert.ok(!/[\x0c\r]/.test(events.map(e=>e.join(',')).join('')));
-    if (style === 'pop') assert.ok(content.includes('\\fscx55'));
-    else { assert.ok(content.includes('\\1c&H00E5FF&')); assert.ok(!content.includes('fscx112')); }
+  for (const style of ['subtle-highlighter', 'subtle-punch']) {
     const rendered = await invoke('download', {...base, title:`Geçiş-${style}`, formats:['vertical'], subtitle:{source:'edited',srt:boundaryText,style,bottom:26,side:18}});
     assert.ok(rendered.ok, rendered.error);
     ff(['-ss', '0.98', '-i', rendered.files[0], '-frames:v', '1', path.join(out, `transition-${style}.png`)]);
-    checks.push(`${style}: actual ASS intervals do not overlap and transition video renders`);
+    checks.push(`${style}: word-by-word transition renders in a real vertical export`);
   }
   const invalidText = await invoke('download', { ...base, subtitle: { source: 'edited', srt: reviewSrt.replace('01,500', '09,500') } });
   assert.equal(invalidText.ok, false); checks.push('Backend rejects transcript beyond clip duration');

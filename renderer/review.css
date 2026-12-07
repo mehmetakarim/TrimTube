@@ -25,8 +25,6 @@
 #reviewSafety { font-size: var(--fs-md); color: #54c9b1; }
 #reviewSafety[data-warning=true] { color: #eebc69; }
 .review-caption { position: absolute; color: white; font-family: Arial, sans-serif; font-weight: 700; line-height: 1.2; text-align: center; white-space: pre-line; overflow-wrap: anywhere; text-shadow: 0 1px 2px black, 1px 0 2px black, -1px 0 2px black; pointer-events: none; }
-.review-caption[data-style=kutulu] { background: #000a; }
-.review-caption[data-style=dolgun] { font-family: 'Arial Black', Arial, sans-serif; }
 .review-transcript { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 14px; }
 #reviewCues { max-height: 230px; overflow-y: auto; display: grid; gap: 8px; font-size: var(--fs-md); color: var(--muted); }
 .review-cue { display: grid; grid-template-columns: 46px 72px 72px 1fr 40px; gap: 8px; align-items: center; }
@@ -93,9 +91,6 @@
 .review-style-picker { display: flex; align-items: center; gap: 10px; font-size: var(--fs-md); color: var(--muted); }
 .review-style-picker select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 6px 10px; }
 .review-caption { -webkit-text-stroke: var(--caption-outline, 1px) black; paint-order: stroke fill; text-shadow: none; }
-.review-caption[data-style=kutulu] { -webkit-text-stroke: 0; }
-.review-caption[data-style=vurgulu], .review-caption[data-style=pop] { font-family: 'Arial Black', Arial, sans-serif; }
-.review-word-active { color: #ffe500; }
 
 .review-text-cut { border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--bg); border-radius: var(--r-md); padding: 12px; }
 .review-text-cut p { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; margin: 5px 0 10px; }

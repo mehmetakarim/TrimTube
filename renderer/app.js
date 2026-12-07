@@ -519,7 +519,6 @@ $('quality').addEventListener('change', () => {
     clearTrackMarker();
     invalidateTrackPreview();
     $('subEnable').checked = false;
-    $('subStyles').classList.add('hidden');
     $('brandCard').classList.add('hidden');
   } else {
     refreshFormatButtons();
@@ -595,7 +594,6 @@ function updateSubCard(info) {
   $('subCard').classList.remove('hidden');
   $('subEnable').checked = false;
   $('subEnable').disabled = $('quality').value === 'audio';
-  $('subStyles').classList.add('hidden');
   $('subModels').classList.add('hidden');
   $('subHint').classList.add('hidden');
   $('subAnimHint').classList.add('hidden');
@@ -608,35 +606,28 @@ function updateSubCard(info) {
   }
 }
 
-// Animasyonlu stil (Vurgulu/Pop) notu: yalnız stil seçiliyken görünür; YouTube
-// kaynağında kelime zamanlarının tahmini olduğu uyarısını da içerir (Faz 16-A)
-const ANIM_SUB_STYLES = new Set(['vurgulu', 'pop']);
+// Bütün stiller kelime kelime çizilir; YouTube kaynağında kelime zamanlarının
+// tahmini olduğu notu altyazı açıkken görünür.
 function refreshSubAnimHint() {
-  const on = $('subEnable').checked && (ANIM_SUB_STYLES.has(subStyleValue) || CaptionStyles.get(subStyleValue));
-  $('subAnimHint').classList.toggle('hidden', !on);
+  $('subAnimHint').classList.toggle('hidden', !$('subEnable').checked);
 }
 
 $('subEnable').addEventListener('change', () => {
   const on = $('subEnable').checked;
   const whisper = subPick && subPick.source === 'whisper';
-  $('subStyles').classList.toggle('hidden', !on);
   $('subModels').classList.toggle('hidden', !whisper || $('subEnable').disabled);
   $('subHint').classList.toggle('hidden', !on || !whisper);
   refreshSubAnimHint();
 });
 
 function selectCaptionStyle(id, appearance = null) {
-  if (!Object.hasOwn(CaptionStyles.legacy,id) && !CaptionStyles.get(id)) id = 'klasik';
+  id = CaptionStyles.resolve(id); // eski stil kimlikleri en yakın stile çevrilir
   subStyleValue = id;
   captionAppearance = CaptionStyles.settings(id, appearance);
-  document.querySelectorAll('#subStyles .seg').forEach(button => button.classList.toggle('active', button.dataset.substyle === id));
   refreshSubAnimHint();
   window.captionSelectionChanged?.();
 }
 
-for (const btn of document.querySelectorAll('#subStyles .seg')) {
-  btn.addEventListener('click', () => selectCaptionStyle(btn.dataset.substyle));
-}
 
 // Whisper model boyutu (hız/kalite dengesi)
 for (const btn of document.querySelectorAll('#subModels .seg')) {
@@ -2605,7 +2596,6 @@ let mdPlanContext = null; // planın üretildiği kaynak (render aynı kaynağı
 let mdRunning = null;    // 'plan' | 'render' | null
 let mdVoicesLoaded = false; // ElevenLabs ses listesi (API'den) yüklendi mi
 let mdTtsProvider = 'gemini'; // gemini (varsayılan — ek üyelik gerekmez) | eleven
-let mdSubStyle = 'kutulu';
 let mdOutFile = null;    // son üretilen kurgu ("Videoyu Düzenle" için)
 
 // Google (Gemini) TTS hazır sesleri — API'den liste gerekmez, model sabittir
@@ -2783,17 +2773,21 @@ document.querySelectorAll('#mdTtsSeg .seg').forEach(btn => {
 });
 
 // Altyazı gömme tercihi + stil
+// Stil listesi Kurgu masasıyla aynı katalogdan gelir; ayrı bir stil seti yoktur.
+const MD_STYLE_GROUPS = { editorial: 'Editoryal', bold: 'Cesur', minimal: 'Minimal' };
+for (const [group, label] of Object.entries(MD_STYLE_GROUPS)) {
+  const options = document.createElement('optgroup'); options.label = label;
+  for (const [id, style] of Object.entries(CaptionStyles.catalog)) if (style.category === group) options.append(new Option(style.label, id));
+  $('mdSubStyle').append(options);
+}
 $('mdSubCheck').addEventListener('change', () => {
-  $('mdSubStyleSeg').classList.toggle('hidden', !$('mdSubCheck').checked);
+  $('mdSubStyleRow').classList.toggle('hidden', !$('mdSubCheck').checked);
   settings.moodSubtitle = $('mdSubCheck').checked;
   window.api.setSettings({ moodSubtitle: settings.moodSubtitle });
 });
-document.querySelectorAll('#mdSubStyleSeg .seg').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (mdRunning) return;
-    mdSubStyle = btn.dataset.mdSubstyle;
-    document.querySelectorAll('#mdSubStyleSeg .seg').forEach(b => b.classList.toggle('active', b === btn));
-  });
+$('mdSubStyle').addEventListener('change', () => {
+  settings.moodSubStyle = $('mdSubStyle').value;
+  window.api.setSettings({ moodSubStyle: settings.moodSubStyle });
 });
 
 // Kalıcı tercihleri arayüze uygula (initSettings çağırır)
@@ -2801,7 +2795,9 @@ function mdInitFromSettings() {
   mdTtsProvider = settings.moodTtsProvider === 'eleven' ? 'eleven' : 'gemini';
   document.querySelectorAll('#mdTtsSeg .seg').forEach(b => b.classList.toggle('active', b.dataset.mdTts === mdTtsProvider));
   $('mdSubCheck').checked = !!settings.moodSubtitle;
-  $('mdSubStyleSeg').classList.toggle('hidden', !settings.moodSubtitle);
+  $('mdSubStyleRow').classList.toggle('hidden', !settings.moodSubtitle);
+  // Kayıtlı tercih yoksa Kurgu masasında seçili stil kullanılır.
+  $('mdSubStyle').value = CaptionStyles.resolve(settings.moodSubStyle || subStyleValue);
 }
 
 async function mdSetFile(p) {
@@ -2865,6 +2861,7 @@ const MD_PHASE_LABELS = {
   transcribe: 'Diyalog haritası çıkarılıyor…',
   plan: 'Gemini kurguyu tasarlıyor…',
   tts: 'Anlatıcı seslendiriliyor…',
+  subtitle: 'Altyazı katmanı çiziliyor…',
   render: 'Montajlanıyor…'
 };
 let mdEta = null;
@@ -3014,7 +3011,7 @@ $('mdRenderBtn').addEventListener('click', async () => {
       file: ctx.file, url: ctx.url, videoId: ctx.videoId,
       outDir: ctx.outDir, baseName: ctx.baseName,
       scenes: mdPlanData.scenes, voiceId, ttsProvider: mdTtsProvider, mood: mdMood,
-      subtitle: $('mdSubCheck').checked ? { style: mdSubStyle } : null,
+      subtitle: $('mdSubCheck').checked ? { style: $('mdSubStyle').value, appearance: $('mdSubStyle').value === subStyleValue ? captionAppearance : null } : null,
       // Altyazı için plan transkripti önbellekten geri yüklenir (aynı anahtar)
       trans: { source: ctx.source, lang: ctx.lang, auto: ctx.auto, altLangs: ctx.altLangs, model: 'small' }
     });

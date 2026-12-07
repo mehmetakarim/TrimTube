@@ -248,7 +248,7 @@
     const d = currentDoc();
     const galleryStyle = CaptionStyles.get(subStyleValue);
     if ((!nativeKey && d && galleryStyle) || animationCache.cues !== d?.cues || animationCache.style !== subStyleValue || nativeAppearance !== captionAppearance) { refreshNativeReview(d); nativeAppearance=captionAppearance; }
-    const animated = !!galleryStyle || ['vurgulu', 'pop'].includes(subStyleValue);
+    const animated = !!galleryStyle;
     if (animationCache.cues !== d?.cues || animationCache.style !== subStyleValue) {
       const words = d ? ReviewData.alignedWords(d.cues,d.words) : [];
       animationCache = { cues: d?.cues, style: subStyleValue, events: animated && d ? CaptionStyles.events(ReviewData,words,subStyleValue) : [] };
@@ -256,31 +256,14 @@
       controls.querySelector('.review-note').textContent = words.length ? `${measured}/${words.length} kelimenin konuşma zamanı korunuyor; ${words.length-measured} kelime tahmini. Gerçek çıktı için prova oluşturabilirsin.` : 'Kelime zamanları metin oluşturulduğunda gösterilir.';
     }
     const cue = $('subEnable').checked && (animated ? animationCache.events : d?.cues)?.find(c => c.start <= t && c.end > t);
-    const legacyOption = styleSelect.querySelector('[data-old-style]');
-    if (CaptionStyles.get(subStyleValue)) legacyOption?.remove();
-    else if (legacyOption?.value !== subStyleValue) {
-      legacyOption?.remove();
-      const option = new Option('Kayıtlı görünüm',subStyleValue);
-      option.dataset.oldStyle = ''; option.disabled = true; styleSelect.add(option);
-    }
     styleSelect.value = subStyleValue;
     caption.replaceChildren(); caption.hidden = !cue;
-    if (galleryStyle) {
-      window.drawGalleryCaption?.(caption, subStyleValue, captionAppearance, cue, t);
-    } else if (cue && animated) {
-      cue.words.forEach((word, index) => {
-        if (index) caption.append(document.createTextNode(' '));
-        const span = document.createElement('span'); span.textContent = word;
-        span.className = subStyleValue === 'vurgulu' && index === cue.active ? 'review-word-active' : '';
-        caption.append(span);
-      });
-    } else caption.textContent = cue?.text || '';
+    if (galleryStyle) window.drawGalleryCaption?.(caption, subStyleValue, captionAppearance, cue, t);
     caption.style.transformOrigin = 'center bottom';
-    caption.style.transform = subStyleValue === 'pop' && cue ? `scale(${.55 + .45 * Math.min(1, Math.max(0, (t - cue.start) / .09))})` : '';
+    caption.style.transform = '';
     caption.style.bottom = `${bottom}%`; caption.style.left = `${side}%`; caption.style.right = `${side}%`;
     const h = $('tpCanvas').getBoundingClientRect().height;
-    caption.style.fontSize = `${h * (subStyleValue === 'dolgun' ? 17 / 288 : subStyleValue === 'pop' ? .058 : subStyleValue === 'vurgulu' ? .042 : 13 / 288)}px`;
-    caption.style.setProperty('--caption-outline', `${h * (animated ? .004 : subStyleValue === 'dolgun' ? 2.8 / 288 : 1.5 / 288)}px`);
+    caption.style.setProperty('--caption-outline', `${h * .004}px`);
     caption.dataset.style = subStyleValue;
     if (galleryStyle) {
       const appearance = CaptionStyles.settings(subStyleValue,captionAppearance);

@@ -17,7 +17,6 @@ body, .modal, .player-empty, #captionGallery {
 }
 #trackPreviewModal .tp-modal-body { background-color:transparent; }
 .workspace-card, .connection-card, .proof-card { border-radius: var(--r-xl); }
-#subtitleSample[hidden], #subStyles[hidden] { display:none; }
 #captionGalleryOpen { width:100%; margin-top:10px; }
 #captionGallery {
   color:#f4f0e9; border-color:#3a3530;
