@@ -63,27 +63,12 @@ jobs:
 
   build:
     needs: create-release
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.tag && '["macos-15","ubuntu-latest"]' || '["windows-latest","macos-15","ubuntu-latest"]') }}
-        include:
-          - os: windows-latest
-            fetch: fetch:win
-            args: --win
-            bindir: win
-            trackerout: tracker.exe
-          - os: macos-15
-            fetch: fetch:mac
-            args: --mac --arm64
-            bindir: mac
-            trackerout: tracker
-          - os: ubuntu-latest
-            fetch: fetch:linux
-            args: --linux
-            bindir: linux
-            trackerout: tracker
-    runs-on: ${{ matrix.os }}
+        bindir: ${{ fromJSON(inputs.tag && '["mac","linux"]' || '["win","mac","linux"]') }}
+    runs-on: ${{ fromJSON('{"win":"windows-latest","mac":"macos-15","linux":"ubuntu-latest"}')[matrix.bindir] }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,7 +89,7 @@ jobs:
           node scripts/check-review.cjs
           node scripts/check-providers.cjs
 
-      - run: npm run ${{ matrix.fetch }}
+      - run: npm run fetch:${{ matrix.bindir }}
 
       # Faz 10-B: kişi takibini kurulumsuz yapmak için tracker.py'yi PyInstaller ile
       # platforma özel tek çalıştırılabilir dosyaya dondur (resources/bin/<platform>).
@@ -120,8 +105,9 @@ jobs:
           python -m pip install --quiet opencv-contrib-python-headless numpy pyinstaller
           python -m PyInstaller tracker.spec --clean --noconfirm
           mkdir -p "resources/bin/${{ matrix.bindir }}"
-          cp "dist/${{ matrix.trackerout }}" "resources/bin/${{ matrix.bindir }}/${{ matrix.trackerout }}"
-          if [ "${{ matrix.bindir }}" != "win" ]; then chmod +x "resources/bin/${{ matrix.bindir }}/${{ matrix.trackerout }}"; fi
+          TRACKER="${{ matrix.bindir == 'win' && 'tracker.exe' || 'tracker' }}"
+          cp "dist/$TRACKER" "resources/bin/${{ matrix.bindir }}/$TRACKER"
+          if [ "${{ matrix.bindir }}" != "win" ]; then chmod +x "resources/bin/${{ matrix.bindir }}/$TRACKER"; fi
 
       # Duman testi: dondurulmus ikili GERÇEKTEN açılıyor mu? `--help` tüm zinciri
       # yoklar (bootloader → arşiv çıkarma → Python DLL yükleme → cv2/numpy import
@@ -131,7 +117,7 @@ jobs:
       - name: Dondurulmuş takip ikilisini doğrula (duman testi)
         shell: bash
         run: |
-          BIN="resources/bin/${{ matrix.bindir }}/${{ matrix.trackerout }}"
+          BIN="resources/bin/${{ matrix.bindir }}/${{ matrix.bindir == 'win' && 'tracker.exe' || 'tracker' }}"
           if ! out=$("$BIN" --help 2>&1); then
             echo "HATA: dondurulmuş takip ikilisi başlatılamadı — yayınlanabilir değil."
             echo "$out" | head -20
@@ -141,7 +127,7 @@ jobs:
           echo "✓ tracker ikilisi çalışıyor"
           PYTHONIOENCODING=utf-8 "$BIN" --caption-group --help
 
-      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - run: npx electron-builder --${{ matrix.bindir }} ${{ matrix.bindir == 'mac' && '--arm64' || '' }} --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
