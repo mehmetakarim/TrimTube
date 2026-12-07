@@ -34,7 +34,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .empty-frame { width: 54px; height: 40px; display: grid; place-items: center; color: var(--primary); border: 1px solid #4a453f; border-radius: var(--r-md); font-size: var(--fs-3xl); margin-bottom: 3px; }
 .empty-content .btn-primary { margin-top: 3px; }
 .empty-content small { font-size: var(--fs-xs); color: #a19a91; }
-.panel { width: 296px; padding: 20px 18px 16px; gap: 18px; }
+.panel { width: 312px; padding: 20px 18px 16px; gap: 16px; }
 .inspector-heading h2 { font: 500 20px var(--display-font); }
 .inspector-heading p { font-size: var(--fs-sm); color: var(--muted); margin-top: 5px; }
 .video-info { border-top: 1px solid var(--hairline); padding-top: 14px; }

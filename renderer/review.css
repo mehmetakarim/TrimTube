@@ -106,7 +106,7 @@
 .review-cut-pick input { accent-color: var(--accent); }
 .review-cue.cut-selected { background: var(--bg); box-shadow: inset 3px 0 var(--accent); border-radius: var(--r-sm); }
 
-.publish-profiles { border:1px solid var(--border); border-radius: var(--r-md); padding:12px; margin:12px 0; }
+.publish-profiles { border:1px solid var(--border); border-radius: var(--r-md); padding:12px; margin:0; }
 .publish-profiles summary { cursor:pointer; font-weight:600; font-size: var(--fs-md); }
 .publish-profiles p, #publishProfileStatus { display:block; font-size: var(--fs-sm); color:var(--muted); line-height:1.6; margin:10px 0; }
 .publish-profiles label { display:grid; gap:6px; font-size: var(--fs-sm); margin:10px 0; }

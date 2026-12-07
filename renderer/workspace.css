@@ -6,7 +6,7 @@
 .editor-tabs button[data-enabled="true"]::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px; background: var(--primary); border-radius: 50%; vertical-align: middle; }
 .panel > * { flex-shrink: 0; }
 .panel > .video-info { display: none; }
-.editor-tool-area { min-height: 150px; flex: none; }
+.editor-tool-area { min-height: 92px; flex: none; }
 .editor-tool-pane { display: flex; flex-direction: column; gap: 12px; }
 .tool-empty, .tool-note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; }
 .tool-empty { padding: 16px 12px; border: 1px dashed var(--border); border-radius: var(--r-md); }

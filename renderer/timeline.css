@@ -2,10 +2,7 @@
 .sequence-modes { display: flex; flex: none; align-items: center; gap: 5px; flex-wrap: wrap; }
 .sequence-modes .segmented { flex: none; }
 .sequence-modes .seg { flex: none; padding: 0 14px; }
-.sequence-heading { display: flex; justify-content: space-between; gap: 14px; padding: 15px 16px 10px; align-items: center; }
-.sequence-heading h3 { font: 600 18px var(--display-font); margin: 3px 0; }
-.sequence-toggle { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--muted); }
-.sequence-toggle input { accent-color: var(--accent); }
+.sequence-toggle { display: flex; align-items: center; gap: 7px; font-size: var(--fs-md); color: var(--muted); cursor: pointer; }
 .sequence-tools, .sequence-transport, .sequence-inspector { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 9px 14px; }
 .sequence-tools { border-bottom: 1px solid var(--hairline); }
 .sequence-spacer { flex: 1; }
@@ -27,7 +24,7 @@
 .sequence-handle::after { content: ''; position: absolute; top: 21px; height: 13px; left: 4px; border-left: 1px solid var(--bg); }
 .sequence-handle.start { left: 0; } .sequence-handle.end { right: 0; }
 .sequence-audio { margin-top: 4px; }
-.sequence-audio-clip { height: 28px; flex: none; box-sizing: border-box; border: 1px solid var(--audio); border-radius: var(--r-xs); background-color: var(--audio-fill); background-size: 100% 100%; color: var(--audio); font-size: var(--fs-xs); overflow: hidden; white-space: nowrap; padding: 5px; }
+.sequence-audio-clip { height: 28px; flex: none; box-sizing: border-box; border: 1px solid var(--audio); border-radius: var(--r-xs); background-color: var(--audio-fill); background-size: 100% 100%; color: var(--audio); font-size: var(--fs-xs); overflow: hidden; white-space: nowrap; padding: 5px; filter: hue-rotate(325deg) saturate(.65); }
 .sequence-head { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--playhead); pointer-events: none; }
 .sequence-head::before { content: ''; display: block; width: 8px; height: 8px; background: var(--playhead); transform: translateX(-5px) rotate(45deg); }
 #sequenceEmpty { color: var(--muted); font-size: var(--fs-md); line-height: 1.7; max-width: 410px; margin: 32px auto; text-align: center; padding: 0 14px; }
@@ -41,10 +38,8 @@
 .session-recovery span { flex: 1; min-width: 180px; }
 .session-save-state { font-size: var(--fs-xs); color: var(--muted); padding: 0 14px 9px; }
 .q-error { color: var(--playhead); font-size: var(--fs-sm); white-space: pre-wrap; max-width: 100%; overflow-wrap: anywhere; }
-@media (max-width: 1000px) { .sequence-heading { align-items: flex-start; flex-direction: column; gap: 7px; } .sequence-heading h3 { font-size: var(--fs-xl); } .sequence-inspector strong { width: 100%; } }
+@media (max-width: 1000px) { .sequence-inspector strong { width: 100%; } }
 @media (max-height: 720px) {
-  .sequence-heading { padding: 6px 12px; flex-direction: row; align-items: center; }
-  .sequence-heading h3, .sequence-heading .studio-eyebrow { display: none; }
   .sequence-tools, .sequence-transport { padding: 5px 10px; }
   .sequence-transport { gap: 4px; }
   .sequence-transport input { width: 45px; }
