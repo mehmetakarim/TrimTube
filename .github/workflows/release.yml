@@ -10,6 +10,10 @@ on:
         description: "Existing release tag to backfill with macOS and Linux packages"
         required: true
         type: string
+      mac_only:
+        description: "Build Apple Silicon packages on macOS 26"
+        type: boolean
+        default: false
 
 env:
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -67,8 +71,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bindir: ${{ fromJSON(inputs.tag && '["mac","linux"]' || '["win","mac","linux"]') }}
-    runs-on: ${{ fromJSON('{"win":"windows-latest","mac":"macos-15","linux":"ubuntu-latest"}')[matrix.bindir] }}
+        bindir: ${{ fromJSON(inputs.mac_only && '["mac"]' || inputs.tag && '["mac","linux"]' || '["win","mac","linux"]') }}
+    runs-on: ${{ inputs.mac_only && 'macos-26' || fromJSON('{"win":"windows-latest","mac":"macos-15","linux":"ubuntu-latest"}')[matrix.bindir] }}
     steps:
       - uses: actions/checkout@v4
         with:
