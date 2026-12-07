@@ -368,7 +368,7 @@ app.whenReady().then(async () => {
   await check('Project restore retains publication settings', `$('packageTitle').value==='Bölüm 1' && publishingProject().layouts.vertical.bottom===35`);
   await run(`$('packageCover').value=9999`);
   await check('Invalid publication cover time blocks enqueue', `buildOpts().error.includes('Kapak')`);
-  await run(`$('packageCover').value=.5; $('publishPackagePanel').open=true; $('publishPackagePanel').scrollIntoView({block:'center'})`); await screenshot('publication-panel');
+  await run(`$('toolTab-package').click(); $('packageCover').value=.5; $('publishPackagePanel').open=true; $('publishPackagePanel').scrollIntoView({block:'center'})`); await screenshot('publication-panel');
   await run(`$('publishProfiles').open=true; $('publishProfileName').value='Röportaj'; $('wmSize').value=14; $('titleSeconds').value=5; $('publishProfileSave').click()`); await delay(100);
   await check('Named visual profile saves successfully', `!!$('publishProfileSelect').value && $('publishProfileStatus').textContent.includes('kaydedildi')`);
   await run(`globalThis.profileBefore=JSON.stringify([currentLocalFile,currentRange(),sequenceProject(),reviewProject().doc]); $('wmSize').value=6; $('titleSeconds').value=3; $('publishProfileApply').click()`);
@@ -377,7 +377,7 @@ app.whenReady().then(async () => {
   await check('Profile application is undoable', `+$('wmSize').value===6 && +$('titleSeconds').value===3`);
   await run(`$('publishProfileName').value='Röportaj'; $('publishProfileSave').click()`); await delay(100);
   await check('Duplicate profile names do not overwrite saved profiles', `$('publishProfileSelect').options.length===2 && $('publishProfileStatus').textContent.includes('zaten')`);
-  await run(`$('publishProfiles').scrollIntoView({block:'center'})`); await screenshot('publish-profiles');
+  await run(`$('toolTab-profiles').click(); $('publishProfiles').scrollIntoView({block:'center'})`); await delay(300); await screenshot('publish-profiles');
   await win.loadFile(path.join(root,'renderer/index.html')); await delay(400);
   await check('Profiles remain available after renderer restart', `$('publishProfileSelect').options.length===2 && $('publishProfileSelect').options[1].text==='Röportaj'`);
   await run(`$('publishProfileSelect').selectedIndex=1; $('publishProfileSelect').dispatchEvent(new Event('change')); $('publishProfileDelete').click()`); await delay(100);

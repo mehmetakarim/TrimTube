@@ -1554,6 +1554,7 @@ async function openProjectFile(path) {
   const r = await window.api.projectOpen(path); // path yoksa aç-dialoğu gösterilir
   if (!r || r.cancelled) return;
   if (r.error) { setStatus('err', r.error); return; }
+  window.rememberProject?.(r.path, r.project?.title);
   const p = r.project;
 
   const mode = await window.api.projectAskMode();
@@ -1590,8 +1591,9 @@ async function openProjectFile(path) {
 }
 
 $('projSaveBtn').addEventListener('click', async () => {
-  const r = await window.api.projectSave(buildProject());
-  if (r && r.ok) showToast('Proje kaydedildi');
+  const project = buildProject();
+  const r = await window.api.projectSave(project);
+  if (r && r.ok) { showToast('Proje kaydedildi'); window.rememberProject?.(r.path, project.title); }
   else if (r && r.error) setStatus('err', r.error);
 });
 

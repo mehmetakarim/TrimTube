@@ -1050,7 +1050,7 @@ ipcMain.handle('project-open', async (e, filePath) => {
     // Diskte olmayan yollar renderer'da uyarıya dönüşür (sessiz kırılma olmasın)
     if (data.watermark && data.watermark.file && !fs.existsSync(data.watermark.file)) data.watermark.missing = true;
     if (data.localFile && !fs.existsSync(data.localFile)) data.localFileMissing = true;
-    return { ok: true, project: data };
+    return { ok: true, project: data, path: p };
   } catch {
     return { error: 'Proje dosyası okunamadı veya bozuk.' };
   }

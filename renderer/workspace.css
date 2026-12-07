@@ -1,9 +1,9 @@
 /* Araç panelleri: kaynak solda, karar/sonuç sağda. */
 .panel-shell { position: relative; flex: none; display: flex; overflow: hidden; }
-.tool-list { display: grid; gap: 8px; }
-.tool-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 10px 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; transition: background 0.12s ease, border-color 0.12s ease; }
+.tool-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.tool-card { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; transition: background 0.12s ease, border-color 0.12s ease; }
 .tool-card:hover { background: var(--fill-hover); border-color: var(--faint); }
-.tool-card-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--fill); color: var(--muted); }
+.tool-card-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--fill); color: var(--muted); }
 .tool-card[data-enabled="true"] .tool-card-icon { background: var(--accent-soft); color: var(--accent); }
 .tool-card-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .tool-card-text strong { font-size: var(--fs-md); font-weight: 600; }
@@ -105,3 +105,16 @@
 .sub-shelf-card[aria-pressed="true"] .cg-stage { box-shadow: 0 0 0 2px var(--primary); }
 .sub-shelf-card span { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-shelf-card[aria-pressed="true"] span { color: var(--text); font-weight: 600; }
+/* Anahtarlı kart (aralık) diğer kartlarla aynı ölçüde durur ama tıklanınca alt panel açmaz. */
+.tool-card.tool-card-toggle { cursor: default; margin: 0; }
+.tool-card.tool-card-toggle:hover { background: var(--surface); border-color: var(--border); }
+.tool-card .card-text { flex: 1; min-width: 0; gap: 3px; }
+.tool-card .card-title { font-size: var(--fs-md); font-weight: 600; }
+.tool-card .card-sub { font-size: var(--fs-sm); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-card:has(#trimEnable:checked) .tool-card-icon { background: var(--accent-soft); color: var(--accent); }
+.tool-list > .field { margin-top: 4px; }
+.editor-tool-pane > details.publish-profiles { border: 0; padding: 0; }
+.editor-tool-pane > details.publish-profiles > summary { display: none; }
+.editor-tool-pane > .queue-section.hidden { display: none; }
+.project-pane { display: grid; gap: 12px; }
+.recent-project { padding: 8px 10px; }
