@@ -3211,22 +3211,19 @@ ipcMain.handle('mood-plan', async (e, { file, url, videoId, duration, mood, targ
   }
 });
 
-// Montaj filter_complex grafiğini kurar (saf fonksiyon — testte doğrudan sınanır).
-// Girdi 0 = kaynak video; 1..N = anlatım sesleri (narrItems sırası girdi sırasıdır).
+// Montaj filter_complex grafiğini kurar (saf fonksiyon).
+// Girdi 0 = sırayla birleştirilmiş sahneler; 1..N = anlatım sesleri; ardından
+// varsa altyazı katmanı.
 // narrItems: [{offset, dur}] — offset çıktı zaman çizelgesindeki saniye.
-// subFilter: varsa concat SONRASI görüntüye uygulanacak altyazı filtresi
-// (subtitles=subs.srt:… — cwd=tmpDir ile göreli ad; sendcmd/altyazı deseninin aynısı).
-function buildMoodFilterGraph(scenes, narrItems, captionInput = null) {
-  const parts = [];
-  const labels = [];
-  scenes.forEach((s, i) => {
-    parts.push(`[0:v]trim=${s.start}:${s.end},setpts=PTS-STARTPTS[v${i}]`);
-    parts.push(`[0:a]atrim=${s.start}:${s.end},asetpts=PTS-STARTPTS[a${i}]`);
-    labels.push(`[v${i}][a${i}]`);
-  });
-  parts.push(`${labels.join('')}concat=n=${scenes.length}:v=1:a=1[vcat][ca]`);
+// caption: {scale} — katman çıktıdan küçük çizildiyse 'G:Y' ölçeği, değilse null.
+function buildMoodFilterGraph(narrItems, caption = null) {
+  const parts = ['[0:v]setpts=PTS-STARTPTS[vcat]', '[0:a]asetpts=PTS-STARTPTS[ca]'];
   // Altyazı katmanı her zaman zincirin sonunda: nihai karenin üzerine biner
-  parts.push(captionInput ? `[vcat][${captionInput}:v]overlay=eof_action=pass:repeatlast=0[outv]` : '[vcat]null[outv]');
+  if (caption) {
+    const input = narrItems.length + 1;
+    if (caption.scale) parts.push(`[${input}:v]scale=${caption.scale}[cap]`);
+    parts.push(`[vcat]${caption.scale ? '[cap]' : `[${input}:v]`}overlay=eof_action=pass:repeatlast=0[outv]`);
+  } else parts.push('[vcat]null[outv]');
   if (!narrItems.length) {
     parts.push('[ca]anull[outa]');
     return parts.join(';');
@@ -3363,7 +3360,7 @@ ipcMain.handle('mood-render', async (e, { file, url, videoId, scenes, voiceId, t
     // (cache isabeti — yeniden üretim yok), sahne aralıklarına düşen satırlar
     // çıktı zaman çizelgesine kaydırılıp gömülür. Transkript alınamazsa montaj
     // altyazısız sürer (süs katmanı, akışı düşürmez).
-    let captionFile = null;
+    let captionFile = null, captionScale = null;
     if (subtitle && trans) {
       const tr = await ensureTranscript({ videoId, url, localFile: file || null, ...trans }, runMoodProc, moodSend, () => moodCancelled);
       if (moodCancelled || tr.cancelled) { cleanup(); return { cancelled: true }; }
@@ -3378,9 +3375,14 @@ ipcMain.handle('mood-render', async (e, { file, url, videoId, scenes, voiceId, t
           let at = 0;
           const cuts = valid.map(s => { const start = at; at += s.end - s.start; return Math.round(start * 1000); }).slice(1);
           try {
+            // Katman en fazla 1080p çizilir ve montajda çıktı boyutuna büyütülür:
+            // 4K kaynakta kare kare 4K saydam video üretmek gereksiz yük olur.
+            const full = await probeDims(media), shrink = Math.min(1, 1080 / Math.min(full.w, full.h));
+            const dims = shrink < 1 ? { w: Math.round(full.w * shrink / 2) * 2, h: Math.round(full.h * shrink / 2) * 2 } : full;
+            if (shrink < 1) captionScale = `${full.w}:${full.h}`;
             const layers = await SubtleOverlay.render({
               dir: path.join(tmpDir, 'subtle'), id: CaptionStyles.resolve(subtitle.style), appearance: subtitle.appearance,
-              words, dims: await probeDims(media), total: totalSec, cuts, python: resolvePython(), captionTool: CAPTION_TOOL,
+              words, dims, total: totalSec, cuts, python: resolvePython(), captionTool: CAPTION_TOOL,
               ffmpeg: FFMPEG, run: runMoodProc, cancelled: () => moodCancelled, notify: () => {}
             });
             if (moodCancelled) { cleanup(); return { cancelled: true }; }
@@ -3395,37 +3397,58 @@ ipcMain.handle('mood-render', async (e, { file, url, videoId, scenes, voiceId, t
       }
     }
 
-    // 2) Render
-    const graph = buildMoodFilterGraph(valid, narrItems, captionFile ? narrItems.length + 1 : null);
-    let speed = 0;
+    // 2) Sahneleri sırayla ara dosyalara al.
+    // Sahneler tek FFmpeg çağrısında birleştirilirse (tek girdide trim ya da sahne
+    // başına girdi) FFmpeg sıradaki sahnelerin karelerini bellekte bekletiyor:
+    // 25 dakikalık 4K kaynakta süreç 10-30 GB belleğe çıkıp makineyi kilitliyordu.
+    // Her sahne kendi çağrısında doğrudan o ana atlanarak kesilir; bellek sabit kalır.
+    let speed = 0, doneSec = 0, base = 0, span = 60;
     const onLine = (line) => {
       const sp = line.match(/^speed=\s*([\d.]+)x/);
       if (sp) { speed = parseFloat(sp[1]); return; }
       const m = line.match(/^out_time=(\d+):(\d+):(\d+)/);
       if (m && totalSec > 0) {
-        const tSec = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
+        const tSec = doneSec + (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
         let eta = null;
-        if (speed > 0) {
+        if (speed > 0 && base > 0) {
           const remain = Math.max(0, Math.round((totalSec - tSec) / speed));
           eta = `${String(Math.floor(remain / 60)).padStart(2, '0')}:${String(remain % 60).padStart(2, '0')}`;
         }
-        moodSend({ stage: 'render', pct: Math.min(99.9, (tSec / totalSec) * 100), eta });
+        moodSend({ stage: 'render', pct: Math.min(99.9, base + Math.min(1, tSec / totalSec) * span), eta });
       }
     };
-    const buildArgs = (hwaccel, venc) => [
-      '-y', ...hwaccel, '-i', media,
-      ...narrItems.flatMap(n => ['-i', n.file]),
-      ...(captionFile ? ['-i', captionFile] : []),
-      '-filter_complex', graph, '-map', '[outv]', '-map', '[outa]',
-      ...venc, '-c:a', 'aac', '-b:a', '192k',
-      '-progress', 'pipe:1', '-nostats', target
-    ];
     moodSend({ stage: 'render', pct: 0 });
-    const encoder = await getEncoder();
-    let r = await runMoodProc(FFMPEG, buildArgs(hwaccelArgs(encoder), videoEncodeArgs(encoder, 20)), onLine, tmpDir);
-    if (!moodCancelled && r.code !== 0 && encoder !== 'libx264') {
-      win.webContents.send('log', `GPU kodlama (${encoder}) başarısız oldu, CPU ile devam ediliyor…`);
-      r = await runMoodProc(FFMPEG, buildArgs([], videoEncodeArgs('libx264', 20)), onLine, tmpDir);
+    let encoder = await getEncoder();
+    // GPU kodlayıcı başarısız olursa işin kalanı CPU ile sürer.
+    const encode = async (build, crf) => {
+      let r = await runMoodProc(FFMPEG, build(hwaccelArgs(encoder), videoEncodeArgs(encoder, crf)), onLine, tmpDir);
+      if (!moodCancelled && r.code !== 0 && encoder !== 'libx264') {
+        win.webContents.send('log', `GPU kodlama (${encoder}) başarısız oldu, CPU ile devam ediliyor…`);
+        encoder = 'libx264';
+        r = await runMoodProc(FFMPEG, build([], videoEncodeArgs('libx264', crf)), onLine, tmpDir);
+      }
+      return r;
+    };
+    let r = { code: 0, stderr: '' };
+    for (let i = 0; i < valid.length && r.code === 0 && !moodCancelled; i++) {
+      const s = valid[i];
+      // Ara dosya görsel olarak kayıpsıza yakın tutulur (crf 14); son kodlama kaliteyi belirler.
+      r = await encode((hwaccel, venc) => ['-y', ...hwaccel, '-ss', String(s.start), '-t', String(s.end - s.start), '-i', media,
+        '-map', '0:v:0', '-map', '0:a:0', ...venc, '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2',
+        '-progress', 'pipe:1', '-nostats', `scene${i}.mkv`], 14);
+      doneSec += s.end - s.start;
+    }
+    // 3) Ara dosyaları sırayla oku (concat demuxer tek girdi gibi davranır), anlatımı ve altyazıyı ekle
+    if (r.code === 0 && !moodCancelled) {
+      fs.writeFileSync(path.join(tmpDir, 'scenes.txt'), valid.map((_, i) => `file 'scene${i}.mkv'`).join('\n'), 'utf8');
+      const graph = buildMoodFilterGraph(narrItems, captionFile ? { scale: captionScale } : null);
+      doneSec = 0; base = 60; span = 40;
+      r = await encode((hwaccel, venc) => ['-y', ...hwaccel, '-f', 'concat', '-safe', '0', '-i', 'scenes.txt',
+        ...narrItems.flatMap(n => ['-i', n.file]),
+        ...(captionFile ? ['-i', captionFile] : []),
+        '-filter_complex', graph, '-map', '[outv]', '-map', '[outa]',
+        ...venc, '-c:a', 'aac', '-b:a', '192k',
+        '-progress', 'pipe:1', '-nostats', target], 20);
     }
     if (moodCancelled) { try { fs.rmSync(target, { force: true }); } catch {} cleanup(); return { cancelled: true }; }
     if (r.code !== 0) {
